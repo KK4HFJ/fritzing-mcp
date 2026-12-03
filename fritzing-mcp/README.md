@@ -106,4 +106,4 @@ conda-forge, no root) and makes a `fritzing-headless` wrapper. Then
 
 ## Tests
 
-`python run_tests.py` (add `--render` to have Fritzing export test sketches and to read the written file back and check its schematic wiring against the nets): 16 pass/fail checks, 17 with `--render`, no pytest needed. They cover the published sketch's nets, layout warnings, rotation and DIP placement, error messages, the part-number table against the parts' real legs, `make_dip`/`make_header`, and the server over stdio. The `test_*.py` scripts are print-only demos.
+`python run_tests.py` (add `--render` to have Fritzing export test sketches and to read the written file back and check its schematic wiring against the nets): 22 pass/fail checks with `--render`, no pytest needed. They cover the published sketch's nets, layout warnings, rotation and DIP placement, error messages, the part-number table against the parts' real legs, `make_dip`/`make_header`, schematic routing (ground bus below and above), the KiCad reader, part choice and net check, and the server over stdio. The `test_*.py` scripts are print-only demos.
