@@ -532,6 +532,41 @@ not allowed for publishing.
   completed", junction dots, J1's text readable when mirrored), run `python run_tests.py --render`, and if Steve
   likes it, make it the published schematic (README images) in place of `power_cycler_channel`'s.
 
+### 2026-12-04 (Claude app session): Fritzing built from source on Linux
+
+- **Why:** the Claude app's cloud workspace had no Fritzing, so the clean schematic could only be checked with a
+  home-made preview, and two tests couldn't run. Steve: "Dont you have access to the fritzing source code on
+  github? You could compile your own version and use the mcp code to run it". Yes.
+- **How** (now `tools\build-fritzing-linux.sh`, Ubuntu 24.04, 2 cores, about 20 minutes):
+  - Source: `fritzing-app` at 5aa56a5 (the commit in the 1.0.8 MSI's file name) and `fritzing-parts` 27535f2.
+  - Blocker: Fritzing 1.0.8 requires Qt 6.5.3 to 6.10.x (`phoenix.pro`), Ubuntu 24.04 has 6.4.2, and
+    download.qt.io is not reachable from the workspace. conda-forge is: micromamba + Qt **6.10.2** (the newest in
+    range that also has qt6-serialport), libgit2, quazip, Boost headers, ngspice, zlib, GL headers.
+  - Clipper 6.4.2 taken from the pyclipper source package (it vendors clipper.cpp) and built as
+    libpolyclipping.so; svgpp 1.3.1 from GitHub.
+  - Fritzing's `pri/*detect.pri` scripts look for each library at a fixed path beside the source tree; links put
+    them there, no Fritzing file edited.
+  - Snags: conda's quazip is built with QTextCodec, so `QT+=core5compat` on the qmake line; zlib.h and GL/gl.h
+    were missing until zlib and libgl-devel were added.
+  - Install layout like Windows: `fritzing-parts` next to the executable, `Fritzing -db .../parts.db` once
+    (5 s, 16.7 MB), and a wrapper `fritzing-headless` that sets `QT_QPA_PLATFORM=offscreen`. The MCP uses it via
+    `FRITZING_EXE` / `FRITZING_PARTS`; nothing in server.py changed.
+- **Check against the PC:** the published `power_cycler_channel.fzz` exported here gives the same three files
+  as Fritzing on Windows: breadboard and PCB identical in size, schematic differing only in 19 transform lines
+  of mirrored labels (about 0.5 px, font metrics: different fonts on Linux).
+- **Tests:** all 18 pass here with `--render` after one test fix: `mcp_stdio_lists_tools` started the server
+  with the MCP client's minimal default environment, so FRITZING_PARTS never reached it (it passed on the PC only
+  because the Windows defaults are right there). It now passes the environment through.
+- **`power_cycler_clean` rendered by Fritzing** for the first time: as intended (junction dots on the tees, one
+  ground bus, J1 mirrored with readable text, labels beside their parts). Its .fzz content is identical to the
+  copy on the PC.
+- Quirk seen, not fixed: Fritzing draws a junction dot at the corner where a wire leaves one of the generated
+  header parts (J1 GND, USB1 VBUS_IN) although only two wires meet there. Not the stub length (tried 0.2 in:
+  no change, and it moved USB1's ground drop into VBUS_IN's column, so reverted). Probably how the generated
+  header's pin shape overlaps the wire end; to look at in headers.py.
+- Fritzing tries fritzing.org and blog.fritzing.org at start-up (update check, news); the workspace blocks them,
+  no effect on exports.
+
 ## Open items
 
 - Layout check: flag a wire bend or end resting on an unused hole of another net, or under a standing part's drawing.

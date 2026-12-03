@@ -6,7 +6,8 @@ routed schematic and the PCB view. Claude never draws anything itself. It writes
 opens in Fritzing as if you had built it by hand.
 
 Status: **working proof of concept** (December 2026). Tested on Windows 11 with Fritzing 1.0.8, used live from
-Claude Code. Not yet tested on Linux or macOS.
+Claude Code, and on Linux (Ubuntu 24.04) with Fritzing 1.0.8 built from source by
+[`tools/build-fritzing-linux.sh`](tools/build-fritzing-linux.sh). Not yet tested on macOS.
 
 ![Schematic drawn by Fritzing from a sketch Claude built through this MCP](fritzing-mcp/docs/images/power-cycler-channel_schematic.png)
 
@@ -77,7 +78,7 @@ resistor on a half breadboard and render it"*.
 ```
 cd fritzing-mcp
 python run_tests.py            # 16 checks
-python run_tests.py --render   # 17: also has Fritzing export a sketch and reads the written file back
+python run_tests.py --render   # 18: also has Fritzing export sketches and reads the written file back
 python test_client.py          # drives the server over stdio, like an MCP client
 ```
 

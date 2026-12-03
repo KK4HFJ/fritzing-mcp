@@ -344,7 +344,9 @@ def mcp_stdio_lists_tools():
     from mcp.client.stdio import stdio_client
 
     async def run():
-        params = StdioServerParameters(command=sys.executable, args=[str(HERE / 'server.py')])
+        # the MCP client passes only a minimal environment to the server; keep FRITZING_* settings
+        import os
+        params = StdioServerParameters(command=sys.executable, args=[str(HERE / 'server.py')], env=dict(os.environ))
         async with stdio_client(params) as (r, w), ClientSession(r, w) as s:
             await s.initialize()
             names = {t.name for t in (await s.list_tools()).tools}
