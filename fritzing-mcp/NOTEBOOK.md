@@ -611,6 +611,28 @@ not allowed for publishing.
   committed sketch uses; added `requirements.txt`; setup docs made generic (no paths from Steve's PC).
 - Front page: the led_usb breadboard + schematic lead, the clean power-cycler schematic below.
 
+### 2026-12-04 (Claude app session): server install
+
+- **HTTP mode** (`FRITZING_MCP_TRANSPORT=http`): streamable HTTP for a server next to n8n. Refuses to start without
+  `FRITZING_MCP_TOKEN` (24+ characters); every request needs `Authorization: Bearer <token>` (constant-time
+  compare); binds 127.0.0.1 unless told otherwise; the SDK's Host-header (DNS rebinding) check stays on, with
+  `FRITZING_MCP_ALLOWED_HOSTS` for Docker service names. Test `mcp_http_needs_token`: no token -> refuses to start;
+  no or wrong token -> 401; foreign Host -> refused; with the token a real MCP client lists the tools. 23 tests.
+- **Docker image**: stage one runs `tools/build-fritzing-linux.sh` unchanged; stage two keeps only a run-time
+  conda environment (Qt 6.10.2 and friends, no compilers) plus Fritzing and its parts. Checked here without Docker:
+  the build environment moved aside, Fritzing rendered led_usb with only the run-time libraries (RPATH points into
+  the build tree, which doesn't exist in the image, so the loader falls back to `LD_LIBRARY_PATH`).
+- **CI** (`.github/workflows/image.yml`): build, run the whole test suite inside the image with rendering, then
+  publish `ghcr.io/kk4hfj/fritzing-mcp`. First run failed: the build script fetched the Clipper source with
+  `pip download`, which compiles Cython just to read pyclipper's metadata and fails in a container without a
+  system C compiler (it worked in the Claude workspace only because that has gcc). Now the source archive comes
+  straight from PyPI with its SHA-256 pinned.
+- **Secret scan** (`.github/workflows/secrets.yml`, `.gitleaks.toml`): gitleaks over files and full history on every
+  push, with extra rules for Tailscale keys and addresses, Hostinger server names, public IPv4 addresses and n8n
+  webhook URLs. The rule file is exempt from its own scan (its comments name the ranges).
+- Deployment lives in KK4HFJ/agent-stack (this image + agent browser + headless KiCad behind one gate, on the
+  tailnet only).
+
 ## Open items
 
 - Layout check: flag a wire bend or end resting on an unused hole of another net, or under a standing part's drawing.
