@@ -629,7 +629,8 @@ J_CTRL module (no DevKitC part needed); repeated pin names.
 - [ ] Grow the part-number table as parts come up; generated TO-92 MOSFET parts for 2N7000 (S-G-D) and
       BS170 (D-G-S).
 - [x] Generic DIP ICs: `make_dip`.
-- [ ] **Create parts for Fritzing and KiCad** (Steve, 2026-12-03, "add to our list of things to build"): make
+- [ ] **Create parts for Fritzing and KiCad**: moving to a **separate project** (Steve, 2026-12-04); not part
+      of this repo. Original note (2026-12-03, "add to our list of things to build"): make
       our own parts (symbol/footprint/3D for KiCad; fzp + breadboard/schematic/PCB SVGs for Fritzing) for
       things the libraries lack or get wrong, e.g. the usb-passthrough board as a Fritzing module, a real PTC,
       TO-92 MOSFETs in the right leg order, Steve's W5500 Lite module (he built the KiCad one by hand).

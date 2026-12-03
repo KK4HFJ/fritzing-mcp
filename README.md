@@ -106,8 +106,8 @@ Without the switch nothing KiCad-related is loaded.
 
 ```
 cd fritzing-mcp
-python run_tests.py            # without Fritzing installed, the checks that need it fail
-python run_tests.py --render   # all 22: also has Fritzing export sketches and reads the written file back
+python run_tests.py            # needs Fritzing's parts folder (FRITZING_PARTS)
+python run_tests.py --render   # all 22: also runs Fritzing to export sketches and reads the written file back
 python test_client.py          # drives the server over stdio, like an MCP client
 ```
 
