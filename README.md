@@ -87,6 +87,24 @@ That writes a project-scoped `.mcp.json`. Claude Code asks you to approve the se
 the tools appear as `mcp__fritzing__*`. Then ask Claude for a circuit, e.g. *"build an LED with a 330 Ω
 resistor on a half breadboard and render it"*.
 
+## Server install (HTTP, Docker)
+
+For a server next to n8n or another automation tool, the server also speaks **streamable HTTP**:
+`FRITZING_MCP_TRANSPORT=http` with `FRITZING_MCP_TOKEN` (24+ random characters; every request needs
+`Authorization: Bearer <token>`). It binds 127.0.0.1 unless `FRITZING_MCP_HOST` says otherwise
+(`FRITZING_MCP_PORT`, default 8765), and only accepts Host headers it knows (`FRITZING_MCP_ALLOWED_HOSTS` adds
+names). The endpoint is `/mcp`.
+
+The `Dockerfile` builds an image with Fritzing 1.0.8 compiled from source and the server in HTTP mode (non-root
+user, sketches in the `/data` volume). CI publishes it as `ghcr.io/kk4hfj/fritzing-mcp` after running the test
+suite inside it. `docker-compose.yml` runs it with the port published on **127.0.0.1 only**:
+
+```
+FRITZING_MCP_TOKEN=$(openssl rand -hex 24) docker compose up -d
+```
+
+Don't publish the port on a public interface; put other containers (e.g. n8n) on the same Docker network instead.
+
 ## KiCad add-on (optional)
 
 If you design boards in KiCad, the add-on turns a KiCad design into a breadboard sketch so you can publish a

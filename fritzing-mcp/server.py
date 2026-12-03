@@ -1251,5 +1251,40 @@ def render(sketch: str, views: list[str] | None = None, width: int = 1400, schem
     return out
 
 
+def _run_http():
+    """Streamable HTTP transport for a server install (e.g. next to n8n). Off unless FRITZING_MCP_TRANSPORT=http.
+    Every request needs `Authorization: Bearer $FRITZING_MCP_TOKEN`; binds 127.0.0.1 unless FRITZING_MCP_HOST says
+    otherwise; the SDK's Host-header check stays on (FRITZING_MCP_ALLOWED_HOSTS adds names, e.g. a Docker service)."""
+    import hmac
+    import uvicorn
+    from mcp.server.transport_security import TransportSecuritySettings
+
+    token = os.environ.get('FRITZING_MCP_TOKEN', '')
+    if len(token) < 24:
+        sys.exit('FRITZING_MCP_TRANSPORT=http needs FRITZING_MCP_TOKEN (24+ random characters).')
+    host = os.environ.get('FRITZING_MCP_HOST', '127.0.0.1')
+    port = int(os.environ.get('FRITZING_MCP_PORT', '8765'))
+    allowed = [f'127.0.0.1:{port}', f'localhost:{port}'] + \
+        [h.strip() for h in os.environ.get('FRITZING_MCP_ALLOWED_HOSTS', '').split(',') if h.strip()]
+    app = mcp.streamable_http_app(host=host, transport_security=TransportSecuritySettings(
+        enable_dns_rebinding_protection=True, allowed_hosts=allowed, allowed_origins=[]))
+    want = f'Bearer {token}'.encode()
+
+    async def guarded(scope, receive, send):
+        if scope['type'] == 'http':
+            got = dict(scope.get('headers') or []).get(b'authorization', b'')
+            if not hmac.compare_digest(got, want):
+                await send({'type': 'http.response.start', 'status': 401,
+                            'headers': [(b'content-type', b'text/plain'), (b'www-authenticate', b'Bearer')]})
+                await send({'type': 'http.response.body', 'body': b'unauthorized'})
+                return
+        await app(scope, receive, send)
+
+    uvicorn.run(guarded, host=host, port=port, log_level='warning', proxy_headers=False)
+
+
 if __name__ == '__main__':
-    mcp.run()
+    if os.environ.get('FRITZING_MCP_TRANSPORT', 'stdio') == 'http':
+        _run_http()
+    else:
+        mcp.run()

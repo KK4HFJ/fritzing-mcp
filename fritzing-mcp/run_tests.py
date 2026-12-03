@@ -365,6 +365,58 @@ def mcp_stdio_lists_tools():
     assert names_k == names | {'import_kicad'}, names_k ^ names
 
 
+@test
+def mcp_http_needs_token():
+    """HTTP mode (FRITZING_MCP_TRANSPORT=http): refuses to start without a token; 401 without or with a wrong
+    token; a foreign Host header is refused; with the token an MCP client lists the tools."""
+    import os, socket, subprocess, time, urllib.request, urllib.error
+    from mcp import ClientSession
+    from mcp.client.streamable_http import create_mcp_http_client, streamable_http_client
+    base = {k: v for k, v in os.environ.items() if not k.startswith('FRITZING_MCP_')}
+    base['FRITZING_MCP_TRANSPORT'] = 'http'
+    r = subprocess.run([sys.executable, str(HERE / 'server.py')], env=base, capture_output=True, text=True, timeout=60)
+    assert r.returncode != 0 and 'FRITZING_MCP_TOKEN' in r.stderr, (r.returncode, r.stderr[-300:])
+    with socket.socket() as so:
+        so.bind(('127.0.0.1', 0))
+        port = so.getsockname()[1]
+    token = 'test-token-0123456789abcdef'
+    env = dict(base, FRITZING_MCP_TOKEN=token, FRITZING_MCP_PORT=str(port))
+    proc = subprocess.Popen([sys.executable, str(HERE / 'server.py')], env=env,
+                            stdout=subprocess.DEVNULL, stderr=subprocess.PIPE)
+    url = f'http://127.0.0.1:{port}/mcp'
+    try:
+        for _ in range(100):
+            try:
+                socket.create_connection(('127.0.0.1', port), timeout=0.2).close()
+                break
+            except OSError:
+                time.sleep(0.1)
+
+        def status(headers):
+            req = urllib.request.Request(url, data=b'{}', method='POST', headers=dict(
+                {'content-type': 'application/json', 'accept': 'application/json, text/event-stream'}, **headers))
+            try:
+                with urllib.request.urlopen(req, timeout=10) as resp:
+                    return resp.status
+            except urllib.error.HTTPError as e:
+                return e.code
+        assert status({}) == 401
+        assert status({'authorization': 'Bearer wrong-token-0123456789abcdef'}) == 401
+        assert status({'authorization': f'Bearer {token}', 'host': 'evil.example'}) in (400, 403, 421), \
+            'foreign Host header must be refused'
+
+        async def run():
+            client = create_mcp_http_client(headers={'authorization': f'Bearer {token}'})
+            async with client, streamable_http_client(url, http_client=client) as (rd, wr), ClientSession(rd, wr) as se:
+                await se.initialize()
+                return {t.name for t in (await se.list_tools()).tools}
+        names = asyncio.run(run())
+        assert {'add_part', 'render', 'show_sketch'} <= names and 'import_kicad' not in names, names
+    finally:
+        proc.terminate()
+        proc.wait(timeout=10)
+
+
 # ---------------------------------------------------------------- KiCad add-on (kicad_addon/)
 
 KICAD_LED = HERE / 'tests' / 'test-led.kicad_pcb'      # Steve's USB-C LED test board (KiCad 10, ordered from PCBWay)

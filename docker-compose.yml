@@ -1,0 +1,22 @@
+# Fritzing MCP over HTTP. The port is published on 127.0.0.1 only: reach it from the same host (an n8n container
+# can join this network instead, see README). Never publish 8765 on a public interface.
+#
+#   FRITZING_MCP_TOKEN=<24+ random characters> docker compose up -d
+services:
+  fritzing-mcp:
+    image: ghcr.io/kk4hfj/fritzing-mcp:latest
+    restart: unless-stopped
+    environment:
+      FRITZING_MCP_TOKEN: ${FRITZING_MCP_TOKEN:?set FRITZING_MCP_TOKEN}
+      FRITZING_MCP_KICAD: ${FRITZING_MCP_KICAD:-0}
+      # Host headers the server accepts besides 127.0.0.1/localhost (e.g. the service name for other containers)
+      FRITZING_MCP_ALLOWED_HOSTS: fritzing-mcp:8765
+    ports:
+      - "127.0.0.1:8765:8765"
+    volumes:
+      - sketches:/data/sketches
+    mem_limit: 2g
+    cpus: 1.0
+
+volumes:
+  sketches:
