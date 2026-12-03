@@ -20,11 +20,34 @@ Example (built entirely through these tools; images by Fritzing): `docs\images\`
 | `remove(sketch, item)` | Remove a part (`R4`) or wire (`Wire2`) |
 | `place_schematic(sketch, ref, pin, x, y, rotate, flip, reset, label_x, label_y)` | Place a schematic symbol by hand: pin on a 0.1 in grid point, rotated/mirrored; optionally pin its label's top-left corner to a grid point |
 | `show_sketch(sketch)` | Parts, wires, **nets** (which part pins connect through strips/wires) and warnings |
+| `import_kicad(sketch, path, breadboard, overrides, overwrite)` | New sketch from a KiCad design (`.kicad_pcb`, netlist `.net`/`.xml`, or `.kicad_sch` via `kicad-cli`): picks a Fritzing part for every component, maps KiCad pads to its legs, and from then on checks the breadboard against the KiCad nets |
 | `list_sketches()` | Saved sketches |
 | `render(sketch, views, width, schematic_wires)` | Write the `.fzz` (schematic laid out as signal flow: inputs left, outputs right, pull-ups above, pull-downs below; then wired), run `Fritzing.exe -svg`, return PNGs (images) and paths |
 
 Every editing tool returns the updated net list, so mistakes (a pin alone on a strip, two parts in one hole, a pin
 off the board) show up immediately.
+
+## From KiCad
+
+KiCad stays the tool for boards and 3D renders; this makes the matching breadboard picture for Instructables and
+posts.
+
+1. `import_kicad("led_usb", "test-led.kicad_pcb")` reads the parts and nets. A board file needs no KiCad install
+   (the pads carry net names); a `.kicad_sch` is exported with `kicad-cli` (found via `KICAD_CLI`, PATH or the
+   usual Windows KiCad 9/10 folders).
+2. Part choice, in order: a part-number match (`part_numbers.yaml`, by MPN field or value); resistors
+   (value cleaned: `4K7` -> 4.7k); LEDs (5 mm, KiCad pin 1 = cathode); diodes; capacitors (electrolytic when the
+   footprint says polarised, KiCad pin 1 = +); trimmer pots `RV*` (pin 2 = wiper); inductors `L*`; DIP-N
+   footprints -> a generated DIP with the KiCad pin names; anything else (USB-C, D-sub, TO-92 transistors without a
+   part number...) -> a generated breakout module with one pin per net, ground and power first. `overrides`
+   (`{"Q1": "transistor_npn_TO92_EBC.fzp"}`) picks a part by hand.
+3. Place with `add_part(sketch, ref, fzp="", pin="pad:1", hole="8E")`; `pad:N` also works in wires
+   (`R1.pad:2`).
+4. Every edit appends a **KiCad check**: `NOT CONNECTED` (a KiCad net split on the breadboard), `SHORT` (two
+   KiCad nets joined), `EXTRA`, `not placed yet`, or `OK: every KiCad net is connected ... (N nets)`.
+
+Example: `sketches/led_usb` (the USB-C LED board) passes the check, with a hand-placed schematic and a ground bus
+above the parts.
 
 ## Setup
 
@@ -54,7 +77,8 @@ off the board) show up immediately.
   `render(schematic_wires=false)` leaves Fritzing's dashed ratsnest lines instead.
 - **Ground bus:** `schematic_ground_bus: true` in the sketch YAML (or a y in 0.1 in grid units) draws ground as
   one horizontal bus below the circuit with every ground pin dropping onto it, as hand-drawn schematics do.
-  Example: `sketches\power_cycler_clean`.
+  A y above every ground pin puts the bus on top instead, with ground rising to it. Examples:
+  `sketches\power_cycler_clean` (below), `sketches\led_usb` (above).
 - Warnings: pin off the holes, two part pins in one hole, a part shorted (pins on the same strip or net).
 - **Breadboard layout check** (every edit): WARNING when a part's body covers a hole something else needs (can't be built); TIDINESS notes for wires over part bodies, crossing wires, a wire passing over another net's hole, parts over rail holes or off the board, and slanted rail jumpers (with the in-line rail hole suggested; on Half_breadboard_v2 that's rail hole c+2 for column c).
 
@@ -64,6 +88,9 @@ off the board) show up immediately.
   placement is still a plain row (no PCB traces).
 - No ESP32 DevKitC in Fritzing's library; use `make_header(..., module=...)` for an "any ESP32" controller
   module instead.
+- KiCad import: transistors, regulators and other 3-leg parts become breakout modules unless their part number
+  is in `part_numbers.yaml` or given in `overrides` (pin orders vary too much to guess). Pads with no net are
+  left off modules.
 - Search is word matching. Real part numbers go through `part_number` (`part_numbers.yaml`, 11 parts so far).
 - Layout check gap: a wire bend or end resting on an unused hole of another net, or under a standing part,
   isn't flagged yet.

@@ -1,0 +1,150 @@
+title: test-led
+breadboard: Half_breadboard_v2.fzp
+parts:
+  J1:
+    fzp: fzgen_header_1x4_958dd595.fzp
+    place:
+      connector0: BB.pin3J
+  R1:
+    fzp: resistor.fzp
+    place:
+      connector0: BB.pin4G
+    rotate: 90
+    value: 1k
+  R2:
+    fzp: resistor.fzp
+    place:
+      connector0: BB.pin5G
+    rotate: 90
+    value: 5.1k
+  R3:
+    fzp: resistor.fzp
+    place:
+      connector0: BB.pin6G
+    rotate: 90
+    value: 5.1k
+  D1:
+    fzp: LED-generic-5mm_6852162_005.fzp
+    place:
+      connector0: BB.pin8E
+wires:
+- from: BB.pin3F
+  to: BB.pin3E
+  color: black
+- from: BB.pin3D
+  to: BB.pin5D
+  color: black
+- from: BB.pin5C
+  to: BB.pin6C
+  color: black
+- from: BB.pin6B
+  to: BB.pin8B
+  color: black
+- from: BB.pin4A
+  to: BB.pin9A
+  color: yellow
+  via:
+  - - 5
+    - 17
+  - - 9
+    - 17
+kicad:
+  source: test-led.kicad_pcb
+  parts:
+    D1:
+      value: LED
+      footprint: LED_SMD:LED_0603_1608Metric
+      fzp: LED-generic-5mm_6852162_005.fzp
+      pins:
+        '1': connector0
+        '2': connector1
+      how: LED (KiCad pin 1 = cathode)
+    J1:
+      value: USB_C
+      footprint: JLC-MCP:TYPE-C-SMD_TYPE-C-6P_1
+      fzp: fzgen_header_1x4_958dd595.fzp
+      pins:
+        A5: connector2
+        A9: connector1
+        A12: connector0
+        B5: connector3
+        B9: connector1
+        B12: connector0
+        SH: connector0
+      how: generated breakout module, one pin per net (GND, VBUS, CC1, CC2)
+    R1:
+      value: 1k
+      footprint: Resistor_SMD:R_0603_1608Metric
+      fzp: resistor.fzp
+      pins:
+        '1': connector0
+        '2': connector1
+      how: resistor
+    R2:
+      value: 5.1k
+      footprint: Resistor_SMD:R_0603_1608Metric
+      fzp: resistor.fzp
+      pins:
+        '1': connector0
+        '2': connector1
+      how: resistor
+    R3:
+      value: 5.1k
+      footprint: Resistor_SMD:R_0603_1608Metric
+      fzp: resistor.fzp
+      pins:
+        '1': connector0
+        '2': connector1
+      how: resistor
+  nets:
+    VBUS:
+    - R1.1
+    - J1.A9
+    - J1.B9
+    LED_A:
+    - R1.2
+    - D1.2
+    CC2:
+    - R3.1
+    - J1.B5
+    GND:
+    - R3.2
+    - R2.2
+    - D1.1
+    - J1.A12
+    - J1.B12
+    - J1.SH
+    CC1:
+    - R2.1
+    - J1.A5
+schematic:
+  R1:
+    pin: connector0
+    at:
+    - 13
+    - 11
+  D1:
+    pin: connector1
+    at:
+    - 19
+    - 11
+    rotate: 180
+  R2:
+    pin: connector0
+    at:
+    - 22
+    - 12
+    rotate: 270
+  R3:
+    pin: connector0
+    at:
+    - 25
+    - 13
+    rotate: 270
+  J1:
+    pin: connector0
+    at:
+    - 10
+    - 10
+    flip: h
+schematic_ground_bus: 5

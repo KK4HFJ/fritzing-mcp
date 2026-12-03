@@ -475,22 +475,28 @@ def _route_schematic(nets, placed, sch_pos, new_index, items, link, warnings, sc
         return first, prev
 
     def route_bus(net_no, pins):
-        """Ground bus for one net; False (nothing drawn) if a drop would cross a symbol."""
+        """Ground bus for one net, below every ground pin or (when its y is given and is above them all) above;
+        False (nothing drawn) if a drop would cross a symbol."""
         lowest = max(pt[1] for *_, pt, _ in pins)
+        highest = min(pt[1] for *_, pt, _ in pins)
         by = (ground_bus * G) if not isinstance(ground_bus, bool) else lowest + 2 * G
-        if by < lowest + G - 0.5:
-            warnings.append(f'schematic: ground bus at y={by / G:g} is above a ground pin; using the ordinary router')
+        if by >= lowest + G - 0.5:
+            down = 1                                # bus below: drops go down
+        elif by <= highest - G + 0.5:
+            down = -1                               # bus above: drops go up
+        else:
+            warnings.append(f'schematic: ground bus at y={by / G:g} is between ground pins; using the ordinary router')
             return False
-        drops = []                                  # (pin, path from the pin down to the bus)
+        drops = []                                  # (pin, path from the pin to the bus)
         for pin in pins:
             idx, cid, pt, stubs = pin
             dx, dy = round((stubs[1][0] - pt[0]) / G), round((stubs[1][1] - pt[1]) / G)
-            if (dx, dy) == (0, 1):
+            if (dx, dy) == (0, down):
                 options = [[pt, (pt[0], by)]]
             elif dy == 0:
                 options = [[pt, (pt[0] + dx * k * G, pt[1]), (pt[0] + dx * k * G, by)] for k in (2, 1, 3)]
             else:
-                return False                        # a ground pin pointing up: leave it to the ordinary router
+                return False                        # a ground pin facing away from the bus: ordinary router
             best = min(options, key=lambda pa: cost(pa, net_no))
             if any(seg_cross(p, q) for p, q in zip(best, best[1:])):
                 return False

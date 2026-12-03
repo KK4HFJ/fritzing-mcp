@@ -16,7 +16,10 @@ step: what was tried, what broke, how the cause was found, what fixed it, and ho
   used live from Claude Code.
 - **Rotation (0/90/180/270) and DIP chips work**, verified in Fritzing's export and in the live GUI (all strips
   green). Contributed and user parts are searchable and placeable. Shorted parts are flagged.
-- Next candidates: schematic placement (and the clipped edge pin), off-board connections (power supply, MCU
+- **2026-12-04:** `import_kicad` (KiCad board/netlist/schematic -> sketch, parts chosen, KiCad check on every
+  edit); `sketches/led_usb` is the KiCad LED board as an example; ground bus can sit above the parts; Fritzing
+  1.0.8 builds and runs headless on Linux (`tools/build-fritzing-linux.sh`). 22 tests pass.
+- Next candidates (older list): schematic placement (and the clipped edge pin), off-board connections (power supply, MCU
   pins), ESP32 DevKitC part (not in Fritzing's library; needs a community `.fzpz`), part-number → package mapping.
 
 ## How it works (the explanation)
@@ -567,6 +570,35 @@ not allowed for publishing.
 - Fritzing tries fritzing.org and blog.fritzing.org at start-up (update check, news); the workspace blocks them,
   no effect on exports.
 
+### 2026-12-04 (Claude app session): KiCad import
+
+- **Why:** Steve's pipeline is KiCad for boards and 3D renders (the LED USB board went to PCBWay that way); what
+  KiCad doesn't make is a breadboard picture for Instructables and social posts. So the MCP reads the KiCad design
+  and checks the breadboard against it.
+- **Reading KiCad** (`kicad_import.py`, a small s-expression parser, no KiCad needed):
+  - `.kicad_pcb`: every pad carries its net name, so the board file alone gives parts, values, footprints, nets.
+  - Netlists from `kicad-cli sch export netlist`: `--format kicadxml` (`.xml`) and the default s-expression
+    (`.net`). `.kicad_sch` is exported to XML with kicad-cli when it is installed.
+  - Checked on KiCad's own pic_programmer demo (63 parts): board file, XML and s-expression give the same nets.
+  - Net names: leading `/` dropped, escapes (`{slash}` and friends) undone; module pin labels shortened
+    (`pic_sockets/VCC_PIC` -> `VCC_PIC`, `Net-(D10-Pad2)` -> `D10-2`).
+- **Choosing parts** (`_kicad_choose` in server.py): part-number table, then R / LED / D / C (polarised by
+  footprint) / RV trimmer / L inductor / DIP-N generated DIP, else a generated breakout module, one pin per net,
+  ground and power first. KiCad conventions used: LED and diode pin 1 = cathode, polarised capacitor pin 1 = +,
+  pot pin 2 = wiper.
+- **Not guessed:** TO-92/TO-220 parts with no known part number (BC237, BC307 in the demo) become modules;
+  pin orders differ by maker, so a wrong guess would make a picture that looks right and isn't.
+- **The check:** each edit's summary compares breadboard nets with KiCad nets: NOT CONNECTED, SHORT, EXTRA, not
+  placed yet, or OK. Pins are addressed as `pad:N`.
+- **led_usb example:** the LED board laid out on the half breadboard (USB-C as a 4-pin module, CC resistors
+  across the channel, LED upright, anode jumper under the board). KiCad check OK. First schematic was the
+  automatic layout (a tall column with long runs); hand-placed instead, with a new option: a ground bus *above*
+  the parts (`schematic_ground_bus: 5` when every ground pin is lower), because J1's GND pin is its top pin and a
+  bus below made ground cross VBUS and both CC lines. Result: no crossings.
+- Lesson: the generated header symbol's pins are on the **left** unflipped; `flip="h"` puts them on the right.
+- Tests: `kicad_board_file_reader`, `kicad_import_chooses_parts`, `kicad_check_finds_problems`,
+  `schematic_ground_bus_above`; 22/22 with `--render` on the Linux build.
+
 ## Open items
 
 - Layout check: flag a wire bend or end resting on an unused hole of another net, or under a standing part's drawing.
@@ -593,5 +625,7 @@ J_CTRL module (no DevKitC part needed); repeated pin names.
 - [ ] Router: let a wire tee into an already-drawn wire of the same net (fewer detours).
 - [ ] Public write-up + GitHub README images from `power_cycler_channel` (Fritzing exports only, "created with
       Fritzing" credit; never bbviz renders).
+- [x] KiCad import (`import_kicad`) and the KiCad check.
+- [ ] KiCad import: TO-92 transistors by part number; more footprints (TO-220 regulators, crystals, buttons).
 - [ ] Optional: `-port` server test on 127.0.0.1 (binds all interfaces; never allow public networks).
 - [ ] Licensing: bbviz renders internal-only; Fritzing's own exports need "created with Fritzing" credit.

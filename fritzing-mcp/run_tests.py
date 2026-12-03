@@ -359,6 +359,113 @@ def mcp_stdio_lists_tools():
     assert 'basic_power_transistor_npn' in text, text
 
 
+# ---------------------------------------------------------------- KiCad import
+
+KICAD_LED = HERE / 'tests' / 'test-led.kicad_pcb'      # Steve's USB-C LED test board (KiCad 10, ordered from PCBWay)
+
+
+def build_led_breadboard(n):
+    """The LED board laid out on the half breadboard through the tools (as in sketches/led_usb)."""
+    out = S.import_kicad(n, str(KICAD_LED), overwrite=True)
+    assert out.startswith('Created'), out
+    for kw in [dict(ref='J1', pin='pad:A12', hole='3J'), dict(ref='R1', pin='pad:1', hole='4G', rotate=90),
+               dict(ref='R2', pin='pad:1', hole='5G', rotate=90), dict(ref='R3', pin='pad:1', hole='6G', rotate=90),
+               dict(ref='D1', pin='pad:1', hole='8E')]:
+        r = S.add_part(n, fzp='', **kw)
+        assert r.startswith('Sketch'), r
+    for a, b, col, via in [('3F', '3E', 'black', None), ('3D', '5D', 'black', None), ('5C', '6C', 'black', None),
+                           ('6B', '8B', 'black', None), ('4A', '9A', 'yellow', [[5, 17], [9, 17]])]:
+        r = S.add_wire(n, a, b, col, via)
+        assert r.startswith('Sketch'), r
+    return r
+
+
+@test
+def schematic_ground_bus_above():
+    """sketches/led_usb (ground bus y given above every ground pin): no schematic warnings and the file's schematic
+    wiring connects exactly the breadboard nets; the ground net gets one horizontal wire at the bus y."""
+    import tempfile
+    from lxml import etree
+    d = dict(S._load('led_usb'))
+    assert d['schematic_ground_bus'] == 5, d.get('schematic_ground_bus')
+    nets, _, first = S._nets(d)
+    d['schematic'] = S._schematic_layout(d, nets, first)
+    d['schematic_nets'] = first.get('raw_nets', [])
+    d['schematic_net_kinds'] = first.get('raw_kinds', [])
+    report = {}
+    root = S.fzgen.build(d, report)
+    bad = [w for w in report['warnings'] if w.startswith('schematic:')]
+    assert not bad, bad
+    with tempfile.TemporaryDirectory() as tmp:
+        xml = etree.tostring(root, pretty_print=True, xml_declaration=True, encoding='UTF-8')
+        got = schematic_nets_in_fzz(S.fzgen.write_fzz(Path(tmp) / 'above.fzz', xml, report))
+    want = {frozenset(n) for n in first['raw_nets'] if len(n) > 1}
+    assert got == want, f'file nets differ: extra {got - want}, missing {want - got}'
+    ys = []
+    for inst in root.iter('instance'):
+        g = inst.find('views/schematicView/geometry')
+        if inst.get('moduleIdRef') == 'WireModuleID' and g is not None and int(g.get('wireFlags', '0')) & 128:
+            y1, y2 = float(g.get('y')) + float(g.get('y1')), float(g.get('y')) + float(g.get('y2'))
+            ys.append(min(y1, y2))
+    assert ys, 'no schematic wires'
+    top = min(ys)
+    assert all(y >= top for y in ys), 'a schematic wire sits above the ground bus'
+
+
+@test
+def kicad_board_file_reader():
+    """The .kicad_pcb reader: parts, values, footprints, and nets from the pads (duplicate USB-C pads included)."""
+    d = S.kicad_import.load(KICAD_LED)
+    c = d['components']
+    assert sorted(c) == ['D1', 'J1', 'R1', 'R2', 'R3'], sorted(c)
+    assert c['R1']['value'] == '1k' and c['D1']['footprint'].startswith('LED_SMD:'), c['R1']
+    nets = {n: sorted(m) for n, m in d['nets'].items()}
+    assert nets == {'VBUS': [('J1', 'A9'), ('J1', 'B9'), ('R1', '1')], 'LED_A': [('D1', '2'), ('R1', '2')],
+                    'CC1': [('J1', 'A5'), ('R2', '1')], 'CC2': [('J1', 'B5'), ('R3', '1')],
+                    'GND': [('D1', '1'), ('J1', 'A12'), ('J1', 'B12'), ('J1', 'SH'), ('R2', '2'), ('R3', '2')]}, nets
+    assert [S.kicad_import.resistance(v) for v in ('4K7', '100R', '10kΩ', '2M2', '5.1k')] == \
+        ['4.7k', '100', '10k', '2.2M', '5.1k']
+
+
+@test
+def kicad_import_chooses_parts():
+    """import_kicad: resistors -> resistor.fzp, LED -> 5 mm LED with KiCad pin 1 = cathode, the USB-C receptacle ->
+    a generated breakout module with one pin per net, ground and power first."""
+    n = 't_kicad_parts'
+    try:
+        S.import_kicad(n, str(KICAD_LED), overwrite=True)
+        k = S._load(n)['kicad']
+        assert k['parts']['R1']['fzp'] == 'resistor.fzp' and k['parts']['R1']['value'] == '1k'
+        d1 = k['parts']['D1']
+        part = S._part(d1['fzp'])
+        assert part.ids['cathode'] == d1['pins']['1'] and part.ids['anode'] == d1['pins']['2'], d1
+        j1 = S._part(k['parts']['J1']['fzp'])
+        names = [next(nm for nm, i in j1.ids.items() if i == f'connector{x}' and nm != i) for x in range(4)]
+        assert names == ['GND', 'VBUS', 'CC1', 'CC2'], names
+        assert k['parts']['J1']['pins']['A9'] == k['parts']['J1']['pins']['B9'] == 'connector1'
+    finally:
+        cleanup(n)
+
+
+@test
+def kicad_check_finds_problems():
+    """The KiCad check: OK for the finished LED breadboard; a missing jumper shows as NOT CONNECTED, a wrong one
+    as SHORT; unplaced parts are listed."""
+    n = 't_kicad_check'
+    try:
+        S.import_kicad(n, str(KICAD_LED), overwrite=True)
+        assert 'not placed yet: D1, J1, R1, R2, R3' in S.show_sketch(n)
+        out = build_led_breadboard(n)
+        assert 'OK: every KiCad net is connected' in out, out
+        out = S.remove(n, 'Wire4')                       # GND jumper to the LED cathode
+        assert 'NOT CONNECTED: KiCad net GND' in out, out
+        out = S.add_wire(n, '8C', '4C', 'red')           # LED cathode strip to LED_A: wrong
+        assert 'SHORT: KiCad nets GND, LED_A' in out or 'SHORT: KiCad nets LED_A, GND' in out, out
+        assert 'no connected KiCad pad "9"' in S.add_part(n, 'R1', '', 'pad:9', '4G')   # explained
+    finally:
+        cleanup(n)
+
+
 def render_check():
     n = fresh('t_render')
     fz = S.make_dip('NE555', ['GND', 'TRIG', 'OUT', 'RESET', 'CTRL', 'THR', 'DIS', 'VCC']).split(':')[0]
