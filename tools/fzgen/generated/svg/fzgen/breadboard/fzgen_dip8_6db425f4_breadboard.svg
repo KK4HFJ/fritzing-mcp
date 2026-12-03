@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="0.400in" height="0.400in" viewBox="0 0 400 400">
+ <g id="breadboard">
+  <rect id="connector0pin" x="32" y="330" width="36" height="40" fill="#b5b5b5"/>
+  <rect id="connector1pin" x="132" y="330" width="36" height="40" fill="#b5b5b5"/>
+  <rect id="connector2pin" x="232" y="330" width="36" height="40" fill="#b5b5b5"/>
+  <rect id="connector3pin" x="332" y="330" width="36" height="40" fill="#b5b5b5"/>
+  <rect id="connector4pin" x="332" y="30" width="36" height="40" fill="#b5b5b5"/>
+  <rect id="connector5pin" x="232" y="30" width="36" height="40" fill="#b5b5b5"/>
+  <rect id="connector6pin" x="132" y="30" width="36" height="40" fill="#b5b5b5"/>
+  <rect id="connector7pin" x="32" y="30" width="36" height="40" fill="#b5b5b5"/>
+  <rect x="0" y="75" width="400" height="250" rx="12" fill="#2b2b2b"/>
+  <path d="M0,160.0 A40,40 0 0 1 0,240.0 Z" fill="#555555"/>
+  <circle cx="45" cy="280" r="16" fill="#555555"/>
+  <text x="200" y="228" font-family="Droid Sans" font-size="80" text-anchor="middle" fill="#e8e8e8">NE555</text>
+ </g>
+</svg>

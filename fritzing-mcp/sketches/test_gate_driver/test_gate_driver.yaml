@@ -1,0 +1,30 @@
+title: test_gate_driver
+breadboard: Half_breadboard_v2.fzp
+parts:
+  Q3:
+    fzp: basic_fet_n.fzp
+    place:
+      connector0: BB.pin20J
+  R4:
+    fzp: resistor.fzp
+    place:
+      connector1: BB.pin20H
+    value: '100'
+  R5:
+    fzp: resistor.fzp
+    place:
+      connector0: BB.pin20G
+    value: 100k
+wires:
+- from: BB.pin22I
+  to: BB.pin24I
+  color: black
+- from: BB.pin24J
+  to: BB.pin25Z
+  color: black
+- from: BB.pin16I
+  to: BB.pin9I
+  color: yellow
+- from: BB.pin21F
+  to: BB.pin21E
+  color: green

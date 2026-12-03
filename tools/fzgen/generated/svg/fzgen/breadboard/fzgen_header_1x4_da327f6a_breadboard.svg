@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="1.100in" height="0.700in" viewBox="0 0 1100 700">
+ <g id="breadboard">
+  <rect x="0" y="0" width="1100" height="700" rx="30" fill="#1f7a34"/>
+  <text x="550" y="110" font-family="Droid Sans" font-size="75" text-anchor="middle" fill="#ffffff">USB pass-through (B in</text>
+  <text x="550" y="195" font-family="Droid Sans" font-size="75" text-anchor="middle" fill="#ffffff">hub, A out ESP32)</text>
+  <rect id="connector0pin" x="380" y="600" width="40" height="40" fill="#b8a46a"/>
+  <text x="0" y="0" font-family="Droid Sans" font-size="45" fill="#ffffff" transform="translate(415,550) rotate(-90)">GND</text>
+  <rect id="connector1pin" x="480" y="600" width="40" height="40" fill="#b8a46a"/>
+  <text x="0" y="0" font-family="Droid Sans" font-size="45" fill="#ffffff" transform="translate(515,550) rotate(-90)">VBUS_IN</text>
+  <rect id="connector2pin" x="580" y="600" width="40" height="40" fill="#b8a46a"/>
+  <text x="0" y="0" font-family="Droid Sans" font-size="45" fill="#ffffff" transform="translate(615,550) rotate(-90)">VBUS_OUT</text>
+  <rect id="connector3pin" x="680" y="600" width="40" height="40" fill="#b8a46a"/>
+  <text x="0" y="0" font-family="Droid Sans" font-size="45" fill="#ffffff" transform="translate(715,550) rotate(-90)">GND</text>
+ </g>
+</svg>

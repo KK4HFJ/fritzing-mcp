@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="0.300in" height="0.520in" viewBox="0 0 300 520">
+ <g id="breadboard">
+  <path d="M50.0,470 L50.0,280 M250.0,470 L250.0,280" stroke="#9a9a9a" stroke-width="22"
+        stroke-linecap="round" fill="none"/>
+  <rect x="5.0" y="5" width="290" height="300" rx="145.0" ry="136.36363636363635"
+        fill="#f2b705" stroke="#b88a00" stroke-width="8"/>
+  <path d="M45.0,230 Q150.0,310 255.0,230"
+        fill="none" stroke="#d99f00" stroke-width="10"/>
+  <text x="150.0" y="174" font-family="Droid Sans" font-size="70"
+        text-anchor="middle" fill="#3a2a00">1.1A</text>
+  <rect id="connector0pin" x="32.0" y="450" width="36" height="40" fill="#9a9a9a"/>
+  <rect id="connector1pin" x="232.0" y="450" width="36" height="40" fill="#9a9a9a"/>
+ </g>
+</svg>

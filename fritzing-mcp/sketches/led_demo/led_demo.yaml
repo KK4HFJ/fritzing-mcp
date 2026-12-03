@@ -1,0 +1,19 @@
+title: LED + 330R from the 5 V rail
+breadboard: Half_breadboard_v2.fzp
+parts:
+  LED1:
+    fzp: LED-generic-5mm_6852162_005.fzp
+    place:
+      cathode: BB.pin15J
+  R1:
+    fzp: resistor.fzp
+    place:
+      connector0: BB.pin16H
+    value: '330'
+wires:
+- from: BB.pin15I
+  to: BB.pin15Z
+  color: black
+- from: BB.pin20I
+  to: BB.pin21Y
+  color: red

@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="0.800in" height="0.400in" viewBox="0 0 800 400">
+ <g id="breadboard">
+  <rect x="0" y="0" width="800" height="400" rx="30" fill="#1f7a34"/>
+  <text x="400" y="110" font-family="Droid Sans" font-size="75" text-anchor="middle" fill="#ffffff">Rule test module</text>
+  <rect id="connector0pin" x="280" y="300" width="40" height="40" fill="#b8a46a"/>
+  <text x="0" y="0" font-family="Droid Sans" font-size="45" fill="#ffffff" transform="translate(315,250) rotate(-90)">A</text>
+  <rect id="connector1pin" x="380" y="300" width="40" height="40" fill="#b8a46a"/>
+  <text x="0" y="0" font-family="Droid Sans" font-size="45" fill="#ffffff" transform="translate(415,250) rotate(-90)">B</text>
+  <rect id="connector2pin" x="480" y="300" width="40" height="40" fill="#b8a46a"/>
+  <text x="0" y="0" font-family="Droid Sans" font-size="45" fill="#ffffff" transform="translate(515,250) rotate(-90)">C</text>
+ </g>
+</svg>

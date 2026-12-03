@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="0.800in" height="0.400in" viewBox="0 0 800 400">
+ <g id="schematic">
+  <rect x="300" y="50" width="500" height="300" fill="none" stroke="#000000" stroke-width="10"/>
+  <line id="connector0pin" x1="0" y1="100" x2="300" y2="100" stroke="#555555" stroke-width="10"/>
+  <rect id="connector0terminal" x="0" y="95" width="0.1" height="10" fill="none"/>
+  <text x="150" y="82" font-family="Droid Sans" font-size="50" text-anchor="middle" fill="#555555">1</text>
+  <text x="340" y="125" font-family="Droid Sans" font-size="70" fill="#000000">A</text>
+  <line id="connector1pin" x1="0" y1="200" x2="300" y2="200" stroke="#555555" stroke-width="10"/>
+  <rect id="connector1terminal" x="0" y="195" width="0.1" height="10" fill="none"/>
+  <text x="150" y="182" font-family="Droid Sans" font-size="50" text-anchor="middle" fill="#555555">2</text>
+  <text x="340" y="225" font-family="Droid Sans" font-size="70" fill="#000000">B</text>
+  <line id="connector2pin" x1="0" y1="300" x2="300" y2="300" stroke="#555555" stroke-width="10"/>
+  <rect id="connector2terminal" x="0" y="295" width="0.1" height="10" fill="none"/>
+  <text x="150" y="282" font-family="Droid Sans" font-size="50" text-anchor="middle" fill="#555555">3</text>
+  <text x="340" y="325" font-family="Droid Sans" font-size="70" fill="#000000">C</text>
+ </g>
+</svg>

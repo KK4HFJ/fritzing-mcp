@@ -1,0 +1,21 @@
+title: "fzgen proof of concept: Q3 gate driver"
+breadboard: Half_breadboard_v2.fzp
+
+parts:
+  Q3:
+    fzp: basic_fet_n.fzp
+    place: {connector0: BB.pin20J}   # G=20J, D=21J, S=22J (row J is the top row on this board)
+  R4:
+    fzp: resistor.fzp
+    value: "100"
+    place: {connector1: BB.pin20H}   # 100 Ω: 16H -> 20H
+  R5:
+    fzp: resistor.fzp
+    value: "100k"
+    place: {connector0: BB.pin20G}   # 100k: 20G -> 24G
+
+wires:
+  - {from: BB.pin22I, to: BB.pin24I, color: black}
+  - {from: BB.pin24J, to: BB.pin25Z, color: black}
+  - {from: BB.pin16I, to: BB.pin9I, color: yellow}
+  - {from: BB.pin21F, to: BB.pin21E, color: green}

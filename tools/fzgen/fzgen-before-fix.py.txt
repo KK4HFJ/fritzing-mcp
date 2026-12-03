@@ -1,0 +1,225 @@
+"""fzgen: write a Fritzing sketch (.fzz) from a short YAML description.
+
+Proof of concept (2026-12-03). Breadboard view only; Fritzing derives the schematic
+and PCB ratsnest from the connections when it opens the file. Uses the same YAML as bbviz
+(breadboard, parts with fzp/value/place, wires from/to), so one description drives both.
+
+Usage: python fzgen.py <design.yaml> <out.fzz>
+"""
+import os
+import re
+import sys
+import zipfile
+from pathlib import Path
+
+import svgelements as se
+import yaml
+from lxml import etree
+
+PARTS = Path(os.environ.get('FRITZING_PARTS', Path(__file__).resolve().parent / 'fritzing-parts'))
+DPI = 90.0                       # Fritzing scene units: 90 px per inch
+WIRE_COLORS = {'red': '#cc1414', 'black': '#404040', 'blue': '#418dd9', 'green': '#47cc79',
+               'yellow': '#ffe24d', 'orange': '#ef6100', 'white': '#ffffff', 'purple': '#ab58a2'}
+VALUE_PROPERTY = {'ResistorModuleID': 'resistance'}
+
+
+class Part:
+    @staticmethod
+    def _guess_dpi(fzp, doc):
+        """px-sized SVGs come from different tools (72, 90 or 96 dpi). Pick the dpi that puts the
+        smallest pin spacing on a 0.1 in grid."""
+        pts = []
+        for c in fzp.iter('connector'):
+            p = c.find('.//breadboardView/p')
+            el = doc.get_element_by_id(p.get('svgId')) if p is not None else None
+            if el is not None and hasattr(el, 'bbox') and el.bbox() is not None:
+                x0, y0, x1, y1 = el.bbox()
+                pts.append(((x0 + x1) / 2, (y0 + y1) / 2))
+            if len(pts) > 60:
+                break
+        dists = sorted(d for i, a in enumerate(pts) for b in pts[i + 1:]
+                       if (d := ((a[0] - b[0]) ** 2 + (a[1] - b[1]) ** 2) ** 0.5) > 1)
+        if not dists:
+            return 90.0
+        d = dists[0]
+        return min((72.0, 90.0, 96.0), key=lambda dpi: abs(d / dpi - 0.1))
+
+    def __init__(self, fzp_name):
+        self.fzp_name = fzp_name
+        fzp = etree.parse(str(PARTS / 'core' / fzp_name))
+        root = fzp.getroot()
+        self.module_id = root.get('moduleId')
+        self.title = root.findtext('title')
+        bbl = fzp.find('.//breadboardView/layers')
+        self.bb_layer = bbl.find('layer').get('layerId')
+        sch = fzp.find('.//schematicView/layers')
+        self.sch_layer = sch.find('layer').get('layerId') if sch is not None else 'schematic'
+        pcb = fzp.find('.//pcbView/layers')
+        pcb_layers = [l.get('layerId') for l in pcb.findall('layer')] if pcb is not None else []
+        # connections in PCB view sit on copper; the first listed layer is often silkscreen
+        self.pcb_layer = 'copper0' if 'copper0' in pcb_layers or not pcb_layers else pcb_layers[0]
+        svg = PARTS / 'svg' / 'core' / bbl.get('image')
+        raw = svg.read_text(encoding='utf-8', errors='ignore')
+        w = re.search(r'\bwidth\s*=\s*"([^"]*)"', re.search(r'<svg\b[^>]*>', raw, re.S).group(0)).group(1)
+        doc = se.SVG.parse(str(svg))
+        px_per_in = self._guess_dpi(fzp, doc) if re.fullmatch(r'[0-9.]+(px)?', w.strip()) else 96.0
+        # body centre, used to tell which end of a bendable leg is the free end
+        cx_body, cy_body = (doc.width or 0) / 2, (doc.height or 0) / 2
+        self.pins = {}            # connector id/name -> (x, y) in Fritzing scene px, relative to part origin
+        self.ids = {}             # name -> connector id
+        for c in fzp.iter('connector'):
+            p = c.find('.//breadboardView/p')
+            if p is None:
+                continue
+            leg = doc.get_element_by_id(p.get('legId')) if p.get('legId') else None
+            if leg is not None and hasattr(leg, 'x1'):
+                # Bendable leg (resistors, LEDs, TO-220/TO-92 FETs...): the free end of the leg goes in the
+                # hole, not the centre of the pin. The free end is the endpoint farther from the body centre.
+                ends = [(leg.x1, leg.y1), (leg.x2, leg.y2)]
+                fx, fy = max(ends, key=lambda e: (e[0] - cx_body) ** 2 + (e[1] - cy_body) ** 2)
+                self.pins[c.get('id')] = self.pins[c.get('name')] = (fx / px_per_in * DPI, fy / px_per_in * DPI)
+                self.ids[c.get('name')] = c.get('id')
+                self.ids[c.get('id')] = c.get('id')
+                continue
+            el = doc.get_element_by_id(p.get('terminalId') or p.get('svgId'))
+            if el is None or not hasattr(el, 'bbox') or el.bbox() is None:
+                el = doc.get_element_by_id(p.get('svgId'))
+            if el is None or not hasattr(el, 'bbox') or el.bbox() is None:
+                continue
+            x0, y0, x1, y1 = el.bbox()
+            pos = ((x0 + x1) / 2 / px_per_in * DPI, (y0 + y1) / 2 / px_per_in * DPI)
+            self.pins[c.get('id')] = pos
+            self.pins[c.get('name')] = pos
+            self.ids[c.get('name')] = c.get('id')
+            self.ids[c.get('id')] = c.get('id')
+
+
+def build(design):
+    next_index = [5000]
+
+    def new_index():
+        next_index[0] += 1
+        return str(next_index[0])
+
+    module = etree.Element('module', fritzingVersion='1.0.8', icon='.png')
+    views = etree.SubElement(module, 'views')
+    etree.SubElement(views, 'view', name='breadboardView', backgroundColor='#ffffff', gridSize='0.1in',
+                     showGrid='0', alignToGrid='0', viewFromBelow='0', colorWiresByLength='0')
+    etree.SubElement(views, 'view', name='schematicView', backgroundColor='#ffffff', gridSize='0.1in',
+                     showGrid='1', alignToGrid='1', viewFromBelow='0')
+    etree.SubElement(views, 'view', name='pcbView', backgroundColor='#a0a8b3', gridSize='0.05in',
+                     showGrid='1', alignToGrid='1', viewFromBelow='0')
+    instances = etree.SubElement(module, 'instances')
+
+    # connections: key (modelIndex, connectorId) -> list of (modelIndex, connectorId, layer)
+    links = {}
+
+    def link(a_idx, a_con, a_layer, b_idx, b_con, b_layer):
+        links.setdefault((a_idx, a_con, a_layer), []).append((b_idx, b_con, b_layer))
+        links.setdefault((b_idx, b_con, b_layer), []).append((a_idx, a_con, a_layer))
+
+    bb = Part(design['breadboard'])
+    bb_idx = new_index()
+    placed = {'BB': (bb, bb_idx, (0.0, 0.0))}
+    order = ['BB']
+
+    def hole(ref):
+        name, pin = ref.split('.', 1)
+        part, idx, (ox, oy) = placed[name]
+        px, py = part.pins[pin]
+        return idx, part.ids[pin], (ox + px, oy + py), part
+
+    # parts: one pin lands in one hole; every other pin that lands on a hole is linked too
+    hole_lookup = {}
+    for name, (x, y) in bb.pins.items():
+        if name == bb.ids.get(name):
+            hole_lookup[(round(x, 1), round(y, 1))] = name
+    for ref, spec in design.get('parts', {}).items():
+        part = Part(spec['fzp'])
+        pin, target = next(iter(spec['place'].items()))
+        _, _, (hx, hy), _ = hole(target)
+        px, py = part.pins[pin]
+        origin = (hx - px, hy - py)
+        idx = new_index()
+        placed[ref] = (part, idx, origin)
+        order.append(ref)
+        for cname, cid in part.ids.items():
+            if cname != cid:
+                continue
+            cx, cy = part.pins[cid]
+            px_, py_ = origin[0] + cx, origin[1] + cy
+            best = min(hole_lookup.items(), key=lambda kv: (kv[0][0] - px_) ** 2 + (kv[0][1] - py_) ** 2)
+            hit = best[1] if ((best[0][0] - px_) ** 2 + (best[0][1] - py_) ** 2) ** 0.5 <= 3.0 else None
+            if hit:
+                link(idx, cid, part.bb_layer, bb_idx, hit, bb.bb_layer)
+            else:
+                print(f'warning: {ref}.{cid} does not land on a breadboard hole', file=sys.stderr)
+
+    # write part instances
+    for n, ref in enumerate(order):
+        part, idx, (ox, oy) = placed[ref]
+        title = 'Breadboard1' if ref == 'BB' else ref
+        inst = etree.SubElement(instances, 'instance', moduleIdRef=part.module_id, modelIndex=idx,
+                                path=part.fzp_name)
+        spec = design.get('parts', {}).get(ref, {})
+        prop = VALUE_PROPERTY.get(part.module_id)
+        if prop and spec.get('value'):
+            v = str(spec['value'])
+            etree.SubElement(inst, 'property', name=prop, value=v if v.endswith('Ω') else v + 'Ω')
+        etree.SubElement(inst, 'title').text = title
+        vs = etree.SubElement(inst, 'views')
+        for view, layer, pos in (('breadboardView', part.bb_layer, (ox, oy)),
+                                 ('schematicView', part.sch_layer, (n * 120.0, 0.0)),
+                                 ('pcbView', part.pcb_layer, (n * 120.0, 0.0))):
+            if ref == 'BB':
+                layer = part.bb_layer
+            v = etree.SubElement(vs, view, layer=layer)
+            etree.SubElement(v, 'geometry', z=f'{1.5 if ref == "BB" else 2.5:.5f}', x=f'{pos[0]:.4f}', y=f'{pos[1]:.4f}')
+            if view == 'breadboardView':
+                conns = etree.SubElement(v, 'connectors')
+                for (a_idx, a_con, a_layer), others in links.items():
+                    if a_idx != idx:
+                        continue
+                    c = etree.SubElement(conns, 'connector', connectorId=a_con, layer=a_layer)
+                    cs = etree.SubElement(c, 'connects')
+                    for b_idx, b_con, b_layer in others:
+                        etree.SubElement(cs, 'connect', connectorId=b_con, modelIndex=b_idx, layer=b_layer)
+
+    # wires (breadboard view only)
+    for i, w in enumerate(design.get('wires', [])):
+        if isinstance(w['from'], (list, tuple)) or isinstance(w['to'], (list, tuple)):
+            continue      # off-board terminals are a bbviz drawing aid, not a Fritzing object
+        a_idx, a_con, (ax, ay), a_part = hole(w['from'])
+        b_idx, b_con, (bx, by), b_part = hole(w['to'])
+        idx = new_index()
+        inst = etree.SubElement(instances, 'instance', moduleIdRef='WireModuleID', modelIndex=idx, path='wire.fzp')
+        etree.SubElement(inst, 'title').text = f'Wire{i + 1}'
+        vs = etree.SubElement(inst, 'views')
+        v = etree.SubElement(vs, 'breadboardView', layer='breadboardWire')
+        etree.SubElement(v, 'geometry', z='3.50000', x=f'{ax:.4f}', y=f'{ay:.4f}', x1='0', y1='0',
+                         x2=f'{bx - ax:.4f}', y2=f'{by - ay:.4f}', wireFlags='64')
+        etree.SubElement(v, 'wireExtras', mils='22.2222', color=WIRE_COLORS.get(w.get('color', 'blue'), '#418dd9'),
+                         opacity='1', banded='0')
+        conns = etree.SubElement(v, 'connectors')
+        for wc, (o_idx, o_con, o_part) in (('connector0', (a_idx, a_con, a_part)), ('connector1', (b_idx, b_con, b_part))):
+            c = etree.SubElement(conns, 'connector', connectorId=wc, layer='breadboardWire')
+            etree.SubElement(c, 'geometry', x='0', y='0')
+            cs = etree.SubElement(c, 'connects')
+            etree.SubElement(cs, 'connect', connectorId=o_con, modelIndex=o_idx, layer=o_part.bb_layer)
+            # back-link on the breadboard/part side
+            target = instances.find(f"instance[@modelIndex='{o_idx}']/views/breadboardView/connectors")
+            tc = target.find(f"connector[@connectorId='{o_con}']")
+            if tc is None:
+                tc = etree.SubElement(target, 'connector', connectorId=o_con, layer=o_part.bb_layer)
+                etree.SubElement(tc, 'connects')
+            etree.SubElement(tc.find('connects'), 'connect', connectorId=wc, modelIndex=idx, layer='breadboardWire')
+    return module
+
+
+if __name__ == '__main__':
+    design = yaml.safe_load(Path(sys.argv[1]).read_text(encoding='utf-8'))
+    out = Path(sys.argv[2])
+    xml = etree.tostring(build(design), pretty_print=True, xml_declaration=True, encoding='UTF-8')
+    with zipfile.ZipFile(out, 'w', zipfile.ZIP_DEFLATED) as z:
+        z.writestr(out.stem + '.fz', xml)
+    print(f'wrote {out} ({len(xml)} bytes of sketch XML)')

@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="1.300in" height="0.700in" viewBox="0 0 1300 700">
+ <g id="breadboard">
+  <rect x="0" y="0" width="1300" height="700" rx="30" fill="#1f7a34"/>
+  <text x="650" y="555" font-family="Droid Sans" font-size="75" text-anchor="middle" fill="#ffffff">Any ESP32 (controller,</text>
+  <text x="650" y="640" font-family="Droid Sans" font-size="75" text-anchor="middle" fill="#ffffff">J_CTRL)</text>
+  <rect id="connector0pin" x="130" y="60" width="40" height="40" fill="#b8a46a"/>
+  <text x="0" y="0" font-family="Droid Sans" font-size="45" fill="#ffffff" transform="translate(165,330) rotate(-90)">GND</text>
+  <rect id="connector1pin" x="230" y="60" width="40" height="40" fill="#b8a46a"/>
+  <text x="0" y="0" font-family="Droid Sans" font-size="45" fill="#ffffff" transform="translate(265,330) rotate(-90)">3V3</text>
+  <rect id="connector2pin" x="330" y="60" width="40" height="40" fill="#b8a46a"/>
+  <text x="0" y="0" font-family="Droid Sans" font-size="45" fill="#ffffff" transform="translate(365,330) rotate(-90)">SDA</text>
+  <rect id="connector3pin" x="430" y="60" width="40" height="40" fill="#b8a46a"/>
+  <text x="0" y="0" font-family="Droid Sans" font-size="45" fill="#ffffff" transform="translate(465,330) rotate(-90)">SCL</text>
+  <rect id="connector4pin" x="530" y="60" width="40" height="40" fill="#b8a46a"/>
+  <text x="0" y="0" font-family="Droid Sans" font-size="45" fill="#ffffff" transform="translate(565,330) rotate(-90)">OFF1</text>
+  <rect id="connector5pin" x="630" y="60" width="40" height="40" fill="#b8a46a"/>
+  <text x="0" y="0" font-family="Droid Sans" font-size="45" fill="#ffffff" transform="translate(665,330) rotate(-90)">OFF2</text>
+  <rect id="connector6pin" x="730" y="60" width="40" height="40" fill="#b8a46a"/>
+  <text x="0" y="0" font-family="Droid Sans" font-size="45" fill="#ffffff" transform="translate(765,330) rotate(-90)">OFF3</text>
+  <rect id="connector7pin" x="830" y="60" width="40" height="40" fill="#b8a46a"/>
+  <text x="0" y="0" font-family="Droid Sans" font-size="45" fill="#ffffff" transform="translate(865,330) rotate(-90)">OFF4</text>
+  <rect id="connector8pin" x="930" y="60" width="40" height="40" fill="#b8a46a"/>
+  <text x="0" y="0" font-family="Droid Sans" font-size="45" fill="#ffffff" transform="translate(965,330) rotate(-90)">OFF5</text>
+  <rect id="connector9pin" x="1030" y="60" width="40" height="40" fill="#b8a46a"/>
+  <text x="0" y="0" font-family="Droid Sans" font-size="45" fill="#ffffff" transform="translate(1065,330) rotate(-90)">ALERT1</text>
+  <rect id="connector10pin" x="1130" y="60" width="40" height="40" fill="#b8a46a"/>
+  <text x="0" y="0" font-family="Droid Sans" font-size="45" fill="#ffffff" transform="translate(1165,330) rotate(-90)">ALERT2</text>
+ </g>
+</svg>

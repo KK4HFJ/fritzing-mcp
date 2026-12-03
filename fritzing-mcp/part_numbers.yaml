@@ -1,0 +1,86 @@
+# Part number -> Fritzing part with the SAME package and the SAME physical pin order.
+#
+# pins: left to right, legs down, flat face (TO-92) or printed front (TO-220) toward you = pin 1, 2, 3.
+# fzp:  a Fritzing part whose breadboard legs run in that order (checked with fzgen's pin positions), or null
+#       when Fritzing has none: then add_part refuses the part number rather than draw a wrongly wired board.
+# source: where the pin order was checked (LCSC listing = EasyEDA symbol + footprint pad numbers, 2026-12-03).
+# Pinouts can differ between makers of the "same" part number: always check the datasheet of the part in hand.
+#
+# Not usable (pin order differs from every real part checked): sparkfun-discretesemi-mosfet-nchannel-pth.fzp
+# (legs D-S-G), sparkfun-poweric-v_reg_78xx-sink / --to-220 / -to-92 (GND-IN-OUT; a 7805 is IN-GND-OUT),
+# sparkfun-poweric-v_reg_317-sink.fzp (ADJ-IN-OUT; an LM317 is ADJ-OUT-IN).
+
+2N3904:
+  type: NPN BJT
+  package: TO-92
+  pins: [E, B, C]
+  fzp: transistor_signal_NPN_TO92_EBC.fzp
+  source: onsemi 2N3904BU, LCSC C124482
+  note: "A JSMSEMI 2N3904 listing (LCSC C2874602) shows C-B-E: check your maker's datasheet."
+2N3906:
+  type: PNP BJT
+  package: TO-92
+  pins: [E, B, C]
+  fzp: transistor_signal_PNP_TO92_EBC.fzp
+  source: ALJ 2N3906, LCSC C22751479
+BC547:
+  aliases: [BC548, BC549]
+  type: NPN BJT
+  package: TO-92
+  pins: [C, B, E]
+  fzp: transistor_signal_NPN_TO92_CBE.fzp
+  source: CJ BC547-TA, LCSC C2092 (BC548/BC549 share the BC546-549 datasheet pinout; unverified per listing)
+2N7000:
+  type: N-channel MOSFET
+  package: TO-92
+  pins: [S, G, D]
+  fzp: null
+  source: onsemi 2N7000, LCSC C232838
+  note: "No Fritzing TO-92 MOSFET has S-G-D legs (SparkFun's is D-S-G). Needs a generated part."
+BS170:
+  type: N-channel MOSFET
+  package: TO-92
+  pins: [D, G, S]
+  fzp: null
+  source: onsemi BS170, LCSC C111691
+  note: "No Fritzing TO-92 MOSFET has D-G-S legs (SparkFun's is D-S-G). Needs a generated part."
+IRL520:
+  type: N-channel MOSFET
+  package: TO-220
+  pins: [G, D, S]
+  fzp: basic_fet_n.fzp
+  source: VBsemi IRL520NPBF-VB, LCSC C5456571 (power-cycler Q3)
+IRLZ44N:
+  aliases: [IRFZ44N]
+  type: N-channel MOSFET
+  package: TO-220
+  pins: [G, D, S]
+  fzp: basic_fet_n.fzp
+  source: HXY IRLZ44NPBF, LCSC C22367197 (IRFZ44N alias unverified)
+SUP70101EL:
+  type: P-channel MOSFET
+  package: TO-220
+  pins: [G, D, S]
+  fzp: basic_fet_p.fzp
+  source: Vishay SUP70101EL-GE3, LCSC C5932059 (power-cycler Q1)
+TIP120:
+  type: NPN Darlington
+  package: TO-220
+  pins: [B, C, E]
+  fzp: basic_power_transistor_npn.fzp
+  source: CJ TIP120, LCSC C2992069
+L7805:
+  aliases: [LM7805, "7805"]
+  type: 5 V linear regulator
+  package: TO-220
+  pins: [IN, GND, OUT]
+  fzp: sparkfun-poweric-v_reg_78xx-side.fzp
+  source: ST L7805CV, LCSC C111887
+  note: "Only the SparkFun '78xx-side' variant is IN-GND-OUT; the other SparkFun 78xx parts are GND-IN-OUT."
+LM317:
+  type: adjustable linear regulator
+  package: TO-220
+  pins: [ADJ, OUT, IN]
+  fzp: sparkfun-poweric-v_reg_317-sink_1.fzp
+  source: ST LM317T, LCSC C18718
+  note: "Only the SparkFun '317-sink_1' variant is ADJ-OUT-IN; '317-sink' is ADJ-IN-OUT."

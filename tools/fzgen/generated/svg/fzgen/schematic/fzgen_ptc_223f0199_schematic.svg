@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="0.6in" height="0.3in" viewBox="0 0 600 300">
+ <g id="schematic">
+  <line id="connector0pin" x1="0" y1="200" x2="150" y2="200" stroke="#555555" stroke-width="10"/>
+  <rect id="connector0terminal" x="0" y="195" width="0.1" height="10" fill="none"/>
+  <line id="connector1pin" x1="450" y1="200" x2="600" y2="200" stroke="#555555" stroke-width="10"/>
+  <rect id="connector1terminal" x="599.9" y="195" width="0.1" height="10" fill="none"/>
+  <rect x="150" y="160" width="300" height="80" fill="none" stroke="#000000" stroke-width="10"/>
+  <path d="M120,280 L170,280 L430,120" fill="none" stroke="#000000" stroke-width="8"/>
+  <text x="300" y="100" font-family="Droid Sans" font-size="60" text-anchor="middle"
+        fill="#000000">1.1A</text>
+ </g>
+</svg>

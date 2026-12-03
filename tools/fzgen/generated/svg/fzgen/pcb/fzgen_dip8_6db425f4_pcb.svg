@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="0.400in" height="0.400in" viewBox="0 0 400 400">
+ <g id="silkscreen">
+  <rect x="5" y="100" width="390" height="200" fill="none" stroke="#ffffff" stroke-width="10"/>
+ </g>
+ <g id="copper1">
+  <g id="copper0">
+    <rect id="connector0pin" x="18.5" y="318.5" width="63" height="63" stroke="rgb(255, 191, 0)" stroke-width="25" fill="none"/>
+    <circle id="connector1pin" cx="150" cy="350" r="31.5" stroke="rgb(255, 191, 0)" stroke-width="25" fill="none"/>
+    <circle id="connector2pin" cx="250" cy="350" r="31.5" stroke="rgb(255, 191, 0)" stroke-width="25" fill="none"/>
+    <circle id="connector3pin" cx="350" cy="350" r="31.5" stroke="rgb(255, 191, 0)" stroke-width="25" fill="none"/>
+    <circle id="connector4pin" cx="350" cy="50" r="31.5" stroke="rgb(255, 191, 0)" stroke-width="25" fill="none"/>
+    <circle id="connector5pin" cx="250" cy="50" r="31.5" stroke="rgb(255, 191, 0)" stroke-width="25" fill="none"/>
+    <circle id="connector6pin" cx="150" cy="50" r="31.5" stroke="rgb(255, 191, 0)" stroke-width="25" fill="none"/>
+    <circle id="connector7pin" cx="50" cy="50" r="31.5" stroke="rgb(255, 191, 0)" stroke-width="25" fill="none"/>
+  </g>
+ </g>
+</svg>
