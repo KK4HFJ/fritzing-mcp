@@ -38,7 +38,18 @@ E=$MAMBA_ROOT_PREFIX/envs/fz
 C=$ROOT/Clipper1-6.4.2
 if [ ! -f "$C/lib/libpolyclipping.so" ]; then
   mkdir -p dl "$C/include/polyclipping" "$C/lib"
-  (cd dl && pip download -q --no-binary :all: --no-deps "pyclipper==1.3.0.post6" && tar xzf pyclipper-1.3.0.post6.tar.gz)
+  # the pyclipper source archive straight from PyPI (pip download would try to compile Cython just to read
+  # the package metadata, which fails on a machine without a system C compiler); checksum pinned
+  python3 - <<'PY'
+import hashlib, json, urllib.request
+sd = [u for u in json.load(urllib.request.urlopen('https://pypi.org/pypi/pyclipper/1.3.0.post6/json'))['urls']
+      if u['packagetype'] == 'sdist'][0]
+data = urllib.request.urlopen(sd['url']).read()
+if hashlib.sha256(data).hexdigest() != '42bff0102fa7a7f2abdd795a2594654d62b786d0c6cd67b72d469114fdeb608c':
+    raise SystemExit('pyclipper source archive checksum mismatch')
+open('dl/pyclipper-1.3.0.post6.tar.gz', 'wb').write(data)
+PY
+  (cd dl && tar xzf pyclipper-1.3.0.post6.tar.gz)
   cp dl/pyclipper-1.3.0.post6/src/clipper.hpp "$C/include/polyclipping/"
   "$E/bin/x86_64-conda-linux-gnu-g++" -O2 -fPIC -shared -I"$C/include/polyclipping" \
     dl/pyclipper-1.3.0.post6/src/clipper.cpp -o "$C/lib/libpolyclipping.so"
