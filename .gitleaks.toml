@@ -1,0 +1,40 @@
+# Secret scan (CI: .github/workflows/secrets.yml). gitleaks' built-in rules (keys, tokens, private keys) plus rules
+# for server particulars that must never be public: Tailscale keys and addresses, Hostinger server names, public
+# IPv4 addresses, n8n webhook URLs. Same file in KK4HFJ/agent-stack and KK4HFJ/fritzing-mcp.
+title = "kk4hfj public repos"
+
+[extend]
+useDefault = true
+
+[[rules]]
+id = "tailscale-auth-key"
+description = "Tailscale auth or API key"
+regex = '''tskey-[a-z]+-[A-Za-z0-9_-]{10,}'''
+
+[[rules]]
+id = "tailscale-address"
+description = "Tailscale (CGNAT 100.64.0.0/10) address"
+regex = '''\b100\.(?:6[4-9]|[7-9][0-9]|1[01][0-9]|12[0-7])\.[0-9]{1,3}\.[0-9]{1,3}\b'''
+
+[[rules]]
+id = "hostinger-server-name"
+description = "Hostinger VPS hostname"
+regex = '''\bsrv[0-9]{6,}(?:\.hstgr\.cloud)?\b'''
+
+[[rules]]
+id = "public-ipv4"
+description = "Public IPv4 address"
+regex = '''\b(?:25[0-5]|2[0-4][0-9]|1?[0-9]{1,2})(?:\.(?:25[0-5]|2[0-4][0-9]|1?[0-9]{1,2})){3}\b'''
+[[rules.allowlists]]
+description = "loopback, unspecified, private ranges, well-known public resolvers"
+regexTarget = "match"
+regexes = ['''^(?:127\.|0\.0\.0\.0$|10\.|192\.168\.|172\.(?:1[6-9]|2[0-9]|3[01])\.|169\.254\.|1\.1\.1\.1$|8\.8\.8\.8$|8\.8\.4\.4$)''']
+
+[[rules]]
+id = "n8n-webhook-url"
+description = "n8n webhook URL (reveals the instance and an unauthenticated trigger)"
+regex = '''https?://[A-Za-z0-9.-]+/webhook(?:-test)?/[A-Za-z0-9/_-]+'''
+
+[allowlist]
+description = "generated drawings and binary sketches: coordinates, not addresses"
+paths = ['''\.svg$''', '''\.fzz$''', '''\.png$''', '''\.kicad_pcb$''', '''\.fzp$''']
