@@ -1,4 +1,4 @@
-# Fritzing MCP (proof of concept, 2026-12-03)
+# Fritzing MCP: tools, setup, limits
 
 An MCP server that lets Claude build Fritzing breadboard sketches step by step and have **Fritzing itself** draw
 them (breadboard, schematic with ratsnest, PCB). Sketches are stored as YAML (same format as `tools\fzgen` and
@@ -20,17 +20,22 @@ Example (built entirely through these tools; images by Fritzing): `docs\images\`
 | `remove(sketch, item)` | Remove a part (`R4`) or wire (`Wire2`) |
 | `place_schematic(sketch, ref, pin, x, y, rotate, flip, reset, label_x, label_y)` | Place a schematic symbol by hand: pin on a 0.1 in grid point, rotated/mirrored; optionally pin its label's top-left corner to a grid point |
 | `show_sketch(sketch)` | Parts, wires, **nets** (which part pins connect through strips/wires) and warnings |
-| `import_kicad(sketch, path, breadboard, overrides, overwrite)` | New sketch from a KiCad design (`.kicad_pcb`, netlist `.net`/`.xml`, or `.kicad_sch` via `kicad-cli`): picks a Fritzing part for every component, maps KiCad pads to its legs, and from then on checks the breadboard against the KiCad nets |
 | `list_sketches()` | Saved sketches |
 | `render(sketch, views, width, schematic_wires)` | Write the `.fzz` (schematic laid out as signal flow: inputs left, outputs right, pull-ups above, pull-downs below; then wired), run `Fritzing.exe -svg`, return PNGs (images) and paths |
 
 Every editing tool returns the updated net list, so mistakes (a pin alone on a strip, two parts in one hole, a pin
 off the board) show up immediately.
 
-## From KiCad
+## KiCad add-on (optional, off by default)
 
-KiCad stays the tool for boards and 3D renders; this makes the matching breadboard picture for Instructables and
-posts.
+For boards designed in KiCad: KiCad stays the tool for the board and its 3D renders, and this makes the matching
+breadboard picture (for a build guide or a post) and checks it against the KiCad nets. It lives in `kicad_addon/`,
+needs no extra Python packages, and is switched on with **`FRITZING_MCP_KICAD=1`**, which adds one tool:
+
+| Tool | What it does |
+|---|---|
+| `import_kicad(sketch, path, breadboard, overrides, overwrite)` | New sketch from a KiCad design (`.kicad_pcb`, netlist `.net`/`.xml`, or `.kicad_sch` via `kicad-cli`): picks a Fritzing part for every component, maps KiCad pads to its legs, and from then on checks the breadboard against the KiCad nets |
+
 
 1. `import_kicad("led_usb", "test-led.kicad_pcb")` reads the parts and nets. A board file needs no KiCad install
    (the pads carry net names); a `.kicad_sch` is exported with `kicad-cli` (found via `KICAD_CLI`, PATH or the
@@ -51,11 +56,13 @@ above the parts.
 
 ## Setup
 
-- Needs Fritzing 1.0.8 (`C:\Program Files\Fritzing`), Python 3.12 with `mcp` (2.x), `lxml`, `svgelements`,
-  `pyyaml`, `resvg-py`.
-- Registered for this project only in `kicad-projects\.mcp.json` (server name `fritzing`). Claude Code asks to
-  approve it on the next start in this folder.
-- Env overrides: `FRITZING_EXE`, `FRITZING_PARTS`, `FRITZING_SKETCHES`.
+- Needs Fritzing 1.0.8 and Python 3.12+ with the packages in `../requirements.txt`
+  (`python -m pip install -r requirements.txt`).
+- Register with your MCP client; for Claude Code: `claude mcp add fritzing -s project -- python <path>/server.py`
+  (writes a project-scoped `.mcp.json`; Claude Code asks you to approve the server on the next start).
+- Environment: `FRITZING_EXE` (default `C:\Program Files\Fritzing\Fritzing.exe`), `FRITZING_PARTS` (its
+  `fritzing-parts` folder), `FRITZING_SKETCHES` (default `sketches/` here), `FRITZING_MCP_KICAD=1` for the
+  KiCad add-on.
 - Files: sketches in `sketches\<name>\` (`.yaml` source, `.fzz`, exported SVG/PNG); parts index cached in
   `cache\parts_index.json` (rebuilt when the parts folder changes).
 - Test without Claude: `python test_client.py` (starts the server over stdio, rebuilds the gate driver, renders,

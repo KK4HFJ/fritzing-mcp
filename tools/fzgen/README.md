@@ -39,8 +39,7 @@ python fzgen.py examples\gate_driver.yaml examples\gate_driver.fzz
    the breadboard view, so the schematic had no ratsnest. Wires and the breadboard now also carry all three views.
 3. **PCB layer:** the first PCB layer in a `.fzp` is often silkscreen; connections now use `copper0`.
 
-Not needed so far: `<boards>`, `<project_properties>`, `<leg>`. Before-fix copies: `fzgen-before-fix.py.txt`,
-`examples\before-fix_gate_driver.fzz`, `examples\export\before-fix_*.png`.
+Not needed so far: `<boards>`, `<project_properties>`, `<leg>`.
 
 ## Known unknowns (original list; 1, 2 and 4 answered yes after the fixes)
 

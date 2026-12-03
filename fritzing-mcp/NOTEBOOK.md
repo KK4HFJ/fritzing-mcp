@@ -599,6 +599,18 @@ not allowed for publishing.
 - Tests: `kicad_board_file_reader`, `kicad_import_chooses_parts`, `kicad_check_finds_problems`,
   `schematic_ground_bus_above`; 22/22 with `--render` on the Linux build.
 
+### 2026-12-04 (Claude app session): v0.1.0 public release prep
+
+- Steve: release the original scope publicly, KiCad as an optional module. KiCad code moved to `kicad_addon/`
+  (`reader.py` = the old kicad_import.py, `tools.py` = part choice, import_kicad, the check). The server keeps
+  three hooks (`pad:N` pins, the check, loading on first use) and registers `import_kicad` only with
+  `FRITZING_MCP_KICAD=1`. A sketch imported from KiCad still opens if the folder is deleted (check skipped,
+  with a note). Test `mcp_stdio_lists_tools` now proves the tool is absent by default and present when on.
+- Repo tidy: removed the one-off trial scripts and sketches (`apply_offboard.py`, `test_offboard.py`,
+  `pc_offboard_trial`, `ptc_trial`, `flow_trial`, `hdr_test`), fzgen's before-fix copies, and generated parts no
+  committed sketch uses; added `requirements.txt`; setup docs made generic (no paths from Steve's PC).
+- Front page: the led_usb breadboard + schematic lead, the clean power-cycler schematic below.
+
 ## Open items
 
 - Layout check: flag a wire bend or end resting on an unused hole of another net, or under a standing part's drawing.

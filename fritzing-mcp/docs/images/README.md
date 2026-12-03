@@ -13,6 +13,9 @@ Never use bbviz renders publicly; they reuse Fritzing's part artwork outside Fri
 | `power-cycler-channel_fritzing-gui_breadboard.png` (1313 × 1096) | Fritzing window, breadboard view, "Routing completed" | OK to publish (Steve, 2026-12-03) |
 | `not-ready\power-cycler-channel_breadboard_v1-messy.png` | First breadboard layout: wires over Q1, crossings, two wires into rail holes under Q1's body (can't be built) | Never publish; kept as the "before" for the write-up |
 
+| `led-usb_breadboard.png`, `led-usb_schematic.png` (1600 px wide) | USB-C LED board (`sketches/led_usb`, imported with the KiCad add-on, KiCad check OK); schematic placed by hand with a ground bus above (export) | Front page (2026-12-04) |
+| `power-cycler-clean_schematic.png` (1600 px wide) | Power-cycler channel, schematic placed by hand with a ground bus below (`sketches/power_cycler_clean`, export) | Front page (2026-12-04) |
+
 Source sketch: `..\example\power_cycler_channel.yaml` (the MCP's sketch description) and `.fzz` (opens in Fritzing).
 
 ## The circuit

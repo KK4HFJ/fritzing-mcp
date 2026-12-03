@@ -1,0 +1,7 @@
+# Fritzing MCP: Python 3.12+. Fritzing 1.0.8 itself is installed separately (fritzing.org, or
+# tools/build-fritzing-linux.sh on Linux); this project does not include or redistribute it.
+mcp>=2
+lxml
+svgelements
+pyyaml
+resvg-py

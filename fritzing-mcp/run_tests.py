@@ -5,7 +5,7 @@
 
 Exit code 0 = all passed. Each test prints PASS/FAIL with the reason. Test sketches are rebuilt from scratch;
 the published sketch power_cycler_channel is only read, never changed.
-The older scripts (test_client.py, test_rotation.py, test_tidy_layout.py, test_offboard.py) are demos that print;
+The older scripts (test_client.py, test_rotation.py, test_tidy_layout.py) are demos that print;
 this file is the one that checks.
 """
 import asyncio
@@ -343,30 +343,36 @@ def mcp_stdio_lists_tools():
     from mcp import ClientSession, StdioServerParameters
     from mcp.client.stdio import stdio_client
 
-    async def run():
+    async def run(kicad):
         # the MCP client passes only a minimal environment to the server; keep FRITZING_* settings
         import os
-        params = StdioServerParameters(command=sys.executable, args=[str(HERE / 'server.py')], env=dict(os.environ))
+        env = {k: v for k, v in os.environ.items() if k != 'FRITZING_MCP_KICAD'}
+        if kicad:
+            env['FRITZING_MCP_KICAD'] = '1'
+        params = StdioServerParameters(command=sys.executable, args=[str(HERE / 'server.py')], env=env)
         async with stdio_client(params) as (r, w), ClientSession(r, w) as s:
             await s.initialize()
             names = {t.name for t in (await s.list_tools()).tools}
             res = await s.call_tool('part_number', {'part_number': 'TIP120'})
             return names, res.content[0].text
-    names, text = asyncio.run(run())
+    names, text = asyncio.run(run(False))
     want = {'search_parts', 'part_info', 'part_number', 'create_sketch', 'add_part', 'add_wire', 'remove',
             'place_schematic', 'place_offboard', 'make_header', 'make_dip', 'show_sketch', 'list_sketches', 'render'}
     assert want <= names, f'missing tools: {want - names}'
+    assert 'import_kicad' not in names, 'KiCad add-on is opt-in: import_kicad must be off by default'
     assert 'basic_power_transistor_npn' in text, text
+    names_k, _ = asyncio.run(run(True))
+    assert names_k == names | {'import_kicad'}, names_k ^ names
 
 
-# ---------------------------------------------------------------- KiCad import
+# ---------------------------------------------------------------- KiCad add-on (kicad_addon/)
 
 KICAD_LED = HERE / 'tests' / 'test-led.kicad_pcb'      # Steve's USB-C LED test board (KiCad 10, ordered from PCBWay)
 
 
 def build_led_breadboard(n):
     """The LED board laid out on the half breadboard through the tools (as in sketches/led_usb)."""
-    out = S.import_kicad(n, str(KICAD_LED), overwrite=True)
+    out = S._kicad().import_kicad(n, str(KICAD_LED), overwrite=True)
     assert out.startswith('Created'), out
     for kw in [dict(ref='J1', pin='pad:A12', hole='3J'), dict(ref='R1', pin='pad:1', hole='4G', rotate=90),
                dict(ref='R2', pin='pad:1', hole='5G', rotate=90), dict(ref='R3', pin='pad:1', hole='6G', rotate=90),
@@ -415,7 +421,7 @@ def schematic_ground_bus_above():
 @test
 def kicad_board_file_reader():
     """The .kicad_pcb reader: parts, values, footprints, and nets from the pads (duplicate USB-C pads included)."""
-    d = S.kicad_import.load(KICAD_LED)
+    d = S._kicad().reader.load(KICAD_LED)
     c = d['components']
     assert sorted(c) == ['D1', 'J1', 'R1', 'R2', 'R3'], sorted(c)
     assert c['R1']['value'] == '1k' and c['D1']['footprint'].startswith('LED_SMD:'), c['R1']
@@ -423,7 +429,7 @@ def kicad_board_file_reader():
     assert nets == {'VBUS': [('J1', 'A9'), ('J1', 'B9'), ('R1', '1')], 'LED_A': [('D1', '2'), ('R1', '2')],
                     'CC1': [('J1', 'A5'), ('R2', '1')], 'CC2': [('J1', 'B5'), ('R3', '1')],
                     'GND': [('D1', '1'), ('J1', 'A12'), ('J1', 'B12'), ('J1', 'SH'), ('R2', '2'), ('R3', '2')]}, nets
-    assert [S.kicad_import.resistance(v) for v in ('4K7', '100R', '10kΩ', '2M2', '5.1k')] == \
+    assert [S._kicad().reader.resistance(v) for v in ('4K7', '100R', '10kΩ', '2M2', '5.1k')] == \
         ['4.7k', '100', '10k', '2.2M', '5.1k']
 
 
@@ -433,7 +439,7 @@ def kicad_import_chooses_parts():
     a generated breakout module with one pin per net, ground and power first."""
     n = 't_kicad_parts'
     try:
-        S.import_kicad(n, str(KICAD_LED), overwrite=True)
+        S._kicad().import_kicad(n, str(KICAD_LED), overwrite=True)
         k = S._load(n)['kicad']
         assert k['parts']['R1']['fzp'] == 'resistor.fzp' and k['parts']['R1']['value'] == '1k'
         d1 = k['parts']['D1']
@@ -453,7 +459,7 @@ def kicad_check_finds_problems():
     as SHORT; unplaced parts are listed."""
     n = 't_kicad_check'
     try:
-        S.import_kicad(n, str(KICAD_LED), overwrite=True)
+        S._kicad().import_kicad(n, str(KICAD_LED), overwrite=True)
         assert 'not placed yet: D1, J1, R1, R2, R3' in S.show_sketch(n)
         out = build_led_breadboard(n)
         assert 'OK: every KiCad net is connected' in out, out
