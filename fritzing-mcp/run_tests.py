@@ -133,6 +133,76 @@ def schematic_routing_has_no_false_connections():
     assert abs(pin_y('J1', 'connector4') - pin_y('R4', 'connector1')) < 1, 'PORT1 should be level with R4'
 
 
+@test
+def schematic_ground_bus_and_labels():
+    """power_cycler_clean (hand placed, schematic_ground_bus: true, some labels placed by hand): no schematic
+    warnings; the file's schematic wiring connects exactly the breadboard nets; every ground pin drops onto one
+    horizontal bus below everything else; hand-placed labels land where asked."""
+    import tempfile
+    d = dict(S._load('power_cycler_clean'))
+    nets, _, first = S._nets(d)
+    d['schematic'] = S._schematic_layout(d, nets, first)
+    d['schematic_nets'] = first.get('raw_nets', [])
+    d['schematic_net_kinds'] = first.get('raw_kinds', [])
+    report = {}
+    from lxml import etree
+    root = S.fzgen.build(d, report)
+    bad = [w for w in report['warnings'] if w.startswith('schematic:')]
+    assert not bad, bad
+    with tempfile.TemporaryDirectory() as tmp:
+        xml = etree.tostring(root, pretty_print=True, xml_declaration=True, encoding='UTF-8')
+        fzz = S.fzgen.write_fzz(Path(tmp) / 'bus.fzz', xml, report)
+        got = schematic_nets_in_fzz(fzz)
+    want = {frozenset(n) for n in first['raw_nets'] if len(n) > 1}
+    assert got == want, f'file nets differ: extra {got - want}, missing {want - got}'
+    # the ground net's wires: horizontal ones all on one y, which is below every other schematic wire
+    gnd = next(n for n, k in zip(first['raw_nets'], first['raw_kinds']) if k == 'gnd')
+    title = {i.get('modelIndex'): i.findtext('title') for i in root.iter('instance')}
+    pin_wires, segs = {}, []
+    for inst in root.iter('instance'):
+        if inst.get('moduleIdRef') != 'WireModuleID':
+            continue
+        g = inst.find('views/schematicView/geometry')
+        if g is None or not int(g.get('wireFlags', '0')) & 128:
+            continue
+        x, y = float(g.get('x')), float(g.get('y'))
+        segs.append((inst.get('modelIndex'), (x + float(g.get('x1')), y + float(g.get('y1'))),
+                     (x + float(g.get('x2')), y + float(g.get('y2')))))
+        for c in inst.iter('connect'):
+            if title.get(c.get('modelIndex')) not in (None,) and 'schematic' in (c.get('layer') or ''):
+                pin_wires.setdefault(inst.get('modelIndex'), set()).add(f"{title[c.get('modelIndex')]}.{c.get('connectorId')}")
+    gnd_set = set(gnd)
+    gnd_idx = {i for i, pins in pin_wires.items() if pins & gnd_set}
+    # grow to every wire chained to a ground pin's wire
+    ends = {}
+    for i, a, b in segs:
+        for pt in (a, b):
+            ends.setdefault((round(pt[0], 2), round(pt[1], 2)), set()).add(i)
+    grow = True
+    while grow:
+        grow = False
+        for i, a, b in segs:
+            if i in gnd_idx:
+                for pt in (a, b):
+                    new = ends[(round(pt[0], 2), round(pt[1], 2))] - gnd_idx
+                    if new:
+                        gnd_idx |= new
+                        grow = True
+    # sideways ground pins step 0.1-0.3 in out before dropping; those short pin stubs aren't the bus
+    horiz = {round(a[1], 2) for i, a, b in segs if i in gnd_idx and abs(a[1] - b[1]) < 0.5
+             and not (i in pin_wires and abs(a[0] - b[0]) <= 3 * 9 + 0.5)}
+    assert len(horiz) == 1, f'ground should be one bus, got horizontal runs at {sorted(horiz)}'
+    bus_y = horiz.pop()
+    others = [max(a[1], b[1]) for i, a, b in segs if i not in gnd_idx]
+    assert bus_y > max(others), 'the ground bus should be below every other wire'
+    for ref, spec in d['parts'].items():
+        if spec.get('label_at'):
+            inst = next(i for i in root.iter('instance') if i.findtext('title') == ref)
+            tg = inst.find('views/schematicView/titleGeometry')
+            assert abs(float(tg.get('x')) - spec['label_at'][0] * 9) < 0.01 and \
+                abs(float(tg.get('y')) - spec['label_at'][1] * 9) < 0.01, f'{ref} label not where asked'
+
+
 # ---------------------------------------------------------------- layout check
 
 @test

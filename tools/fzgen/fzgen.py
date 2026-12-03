@@ -249,7 +249,8 @@ class Part:
             self.pins.pop(n, None)
 
 
-def _route_schematic(nets, placed, sch_pos, new_index, items, link, warnings, sch_xf=None, kinds=None, links=None):
+def _route_schematic(nets, placed, sch_pos, new_index, items, link, warnings, sch_xf=None, kinds=None, links=None,
+                     ground_bus=None):
     """Draw schematic wires for each net. For every pair of pins the router tries several orthogonal paths
     (straight; L with either corner; a detour above/below or left/right of the symbols in the way) and scores
     them: 1000 per part symbol crossed + 500 per stretch lying on top of another net's wire + 60 per crossing of
@@ -260,6 +261,10 @@ def _route_schematic(nets, placed, sch_pos, new_index, items, link, warnings, sc
     Each net is connected as a minimum spanning tree over those scores; a pin may also join the net by a tee
     into a wire of that net already drawn (the wire is split there, so the ends meet as Fritzing needs). A path of n points becomes n-1 wires
     chained end to end (wire connector1 -> next wire connector0), the way Fritzing stores bent wires.
+    ground_bus (True, or a y in 0.1 in grid units) draws each 'gnd' net the way schematics usually show ground:
+    one horizontal bus below the circuit (default 0.2 in below the lowest ground pin), every ground pin dropping
+    straight down onto it (a sideways pin first steps 0.1-0.3 in out). Bus nets are routed first so the other
+    nets avoid them. If a drop would cross a symbol, that net falls back to the ordinary router.
     Returns [(modelIndex, (x, y), (x2, y2)), ...]; links are recorded."""
     G = 9.0                                    # 0.1 in grid
     sch_xf = sch_xf or {}
@@ -449,8 +454,66 @@ def _route_schematic(nets, placed, sch_pos, new_index, items, link, warnings, sc
         for cid, xy in part.sch_pins.items():
             all_pins.append((net_of.get(f'{ref}.{cid}'), local(ref, *xy)))
     segs = []
-    # simple nets first (fewest pins), so bigger nets route around them
-    for net_no, net in sorted(enumerate(nets), key=lambda t: len(t[1])):
+
+    def is_bus(net_no):
+        return bool(ground_bus) and net_no < len(kinds) and kinds[net_no] == 'gnd'
+
+    def draw_path(path, net_no, net_segs):
+        """Add a polyline as chained wires; return (first wire idx, last wire idx)."""
+        first = prev = None
+        for p, q in zip(path, path[1:]):
+            idx = new_index()
+            items[idx] = ('wire', None)
+            segs.append((idx, p, q))
+            net_segs.append(len(segs) - 1)
+            drawn.append((net_no, p, q))
+            if prev is None:
+                first = idx
+            else:
+                link(prev, 'connector1', idx, 'connector0')
+            prev = idx
+        return first, prev
+
+    def route_bus(net_no, pins):
+        """Ground bus for one net; False (nothing drawn) if a drop would cross a symbol."""
+        lowest = max(pt[1] for *_, pt, _ in pins)
+        by = (ground_bus * G) if not isinstance(ground_bus, bool) else lowest + 2 * G
+        if by < lowest + G - 0.5:
+            warnings.append(f'schematic: ground bus at y={by / G:g} is above a ground pin; using the ordinary router')
+            return False
+        drops = []                                  # (pin, path from the pin down to the bus)
+        for pin in pins:
+            idx, cid, pt, stubs = pin
+            dx, dy = round((stubs[1][0] - pt[0]) / G), round((stubs[1][1] - pt[1]) / G)
+            if (dx, dy) == (0, 1):
+                options = [[pt, (pt[0], by)]]
+            elif dy == 0:
+                options = [[pt, (pt[0] + dx * k * G, pt[1]), (pt[0] + dx * k * G, by)] for k in (2, 1, 3)]
+            else:
+                return False                        # a ground pin pointing up: leave it to the ordinary router
+            best = min(options, key=lambda pa: cost(pa, net_no))
+            if any(seg_cross(p, q) for p, q in zip(best, best[1:])):
+                return False
+            drops.append((pin, best))
+        xs = sorted({round(path[-1][0], 3) for _, path in drops})
+        net_segs = []
+        bus_ends = {}                               # x -> [(wire idx, connector)] meeting there on the bus
+        for a, b in zip(xs, xs[1:]):
+            first, last = draw_path([(a, by), (b, by)], net_no, net_segs)
+            bus_ends.setdefault(a, []).append((first, 'connector0'))
+            bus_ends.setdefault(b, []).append((last, 'connector1'))
+        meet = {}                                   # drops ending at the same bus point join each other too
+        for (idx, cid, pt, _), path in drops:
+            first, last = draw_path(path, net_no, net_segs)
+            link(first, 'connector0', idx, cid)
+            x = round(path[-1][0], 3)
+            for e in bus_ends.get(x, []) + meet.get(x, []):
+                link(last, 'connector1', *e)
+            meet.setdefault(x, []).append((last, 'connector1'))
+        return True
+
+    # bus nets first, then simple nets (fewest pins), so bigger nets route around them
+    for net_no, net in sorted(enumerate(nets), key=lambda t: (not is_bus(t[0]), len(t[1]))):
         pins = []
         for node in net:
             ref, cid = node.split('.', 1)
@@ -465,6 +528,8 @@ def _route_schematic(nets, placed, sch_pos, new_index, items, link, warnings, sc
         if len(pins) < 2:
             continue
         ylim[net_no] = (min(pt[1] for *_, pt, _ in pins), max(pt[1] for *_, pt, _ in pins))
+        if is_bus(net_no) and route_bus(net_no, pins):
+            continue
         # Prim's MST, edge weight = cost of the best route between the two pins; or a tee into this net's wires
         in_tree = [0]
         net_segs = []                          # indices into segs of this net's wires so far
@@ -649,6 +714,8 @@ def schematic_label(view_el, ref, part, pos, t, spec, value_prop, obstacles=None
                 y = by + a * 9 * along[1] + o * 9 * out[1]
                 cands.append((clashes(x, y), o * 2 + abs(a) + rank * 0.5, (x, y)))
     lx, ly = min(cands)[2]
+    if spec.get('label_at'):                      # placed by hand: top-left corner on a 0.1 in grid point
+        lx, ly = spec['label_at'][0] * 9.0, spec['label_at'][1] * 9.0
     tg = etree.SubElement(view_el, 'titleGeometry', visible='true', x=f'{lx:.4f}', y=f'{ly:.4f}', z='7.00000',
                           xOffset=f'{lx - pos[0]:.4f}', yOffset=f'{ly - pos[1]:.4f}', textColor='#000000',
                           fontSize='5')
@@ -827,7 +894,8 @@ def build(design, report=None):
     sch_wires = []          # (idx, (x, y), (x2, y2)) segments, already linked
     if design.get('schematic_nets'):
         sch_wires = _route_schematic(design['schematic_nets'], placed, sch_pos, new_index, items, link, warnings,
-                                     sch_xf, kinds=design.get("schematic_net_kinds"), links=links)
+                                     sch_xf, kinds=design.get("schematic_net_kinds"), links=links,
+                                     ground_bus=design.get('schematic_ground_bus'))
 
     # what schematic labels must stay clear of: the routed wires and every symbol's outline
     label_obstacles = [('seg', p, q) for _, p, q in sch_wires]

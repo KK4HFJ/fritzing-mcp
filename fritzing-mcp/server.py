@@ -1002,20 +1002,31 @@ def remove(sketch: str, item: str) -> str:
 
 @mcp.tool()
 def place_schematic(sketch: str, ref: str, pin: str = '', x: int = 0, y: int = 0, rotate: int = 0,
-                    flip: str = '', reset: bool = False) -> str:
+                    flip: str = '', reset: bool = False, label_x: int | None = None,
+                    label_y: int | None = None) -> str:
     """Place a part's SCHEMATIC symbol by hand (the breadboard is unaffected): its `pin` (id or name) goes on grid
     point (x, y), in 0.1 in units, x to the right and y down. `rotate` = 0/90/180/270 clockwise, `flip` = "v"
     (mirror top-bottom) or "h" (mirror left-right), applied after rotating. Symbol pins sit on the 0.1 in grid,
     so pins placed on the same x or y get straight wires. Parts not placed by hand are laid out automatically;
-    reset=true returns a part to automatic. render draws the wires."""
+    reset=true returns a part (and its label) to automatic. render draws the wires.
+    label_x/label_y put the part's label (name, part number, value) with its top-left corner on that grid point
+    instead of the automatic spot; give them without `pin` to move only the label."""
     design = _load(sketch)
     if ref not in design.get('parts', {}):
         return f'No part {ref} in {sketch}.'
     sch = design.setdefault('schematic', {})
     if reset:
         sch.pop(ref, None)
+        design['parts'][ref].pop('label_at', None)
         _save(sketch, design)
-        return f'{ref} schematic placement is automatic again.'
+        return f'{ref} schematic placement and label are automatic again.'
+    if (label_x is None) != (label_y is None):
+        return 'Give both label_x and label_y.'
+    if label_x is not None:
+        design['parts'][ref]['label_at'] = [label_x, label_y]
+        if not pin:
+            _save(sketch, design)
+            return f'{ref} label at ({label_x}, {label_y}). render to see it.'
     part = _part(design['parts'][ref]['fzp'])
     cid = part.ids.get(pin, pin)
     if cid not in part.sch_pins:

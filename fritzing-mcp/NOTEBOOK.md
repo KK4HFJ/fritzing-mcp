@@ -104,6 +104,16 @@ not allowed for publishing.
    that wire would cross a part's lead: then lean the other way (Steve's review: a wire over a transistor
    lead is a problem for a hand builder even when it's the same net).
 
+14. **A schematic reads as a schematic only when ground is a bus.** Joining every net as a minimum spanning
+   tree (shortest links between pins) is electrically right but draws ground as a staircase of short wires at
+   different heights, which is what made the published power-cycler schematic look amateur next to a hand
+   drawing (Steve: "looked like it was drawn by a 12 year old"). Fix: an opt-in ground bus
+   (`schematic_ground_bus: true` in the sketch, or a y in 0.1 in grid units): one horizontal line below the
+   circuit, every ground pin dropping straight down onto it (a sideways pin steps 0.1-0.3 in out first), routed
+   before the other nets so they keep clear of it. If a drop would cross a symbol the net falls back to the
+   ordinary router. Labels that the automatic placer can't fit beside their own part (a long part number in a
+   tight layout) can be pinned by hand: `place_schematic(..., label_x, label_y)` / `label_at` in the part.
+
 ### Tools we built along the way
 - `tools\svg2png.py`: SVG → PNG with resvg (needs `dpi=96` for SVGs sized in pt/in/mm).
 - `tools\screenshot.py`: capture one window (not the whole screen) so Claude can check a GUI privately.
@@ -487,6 +497,40 @@ not allowed for publishing.
 - **Decision (Steve, 2026-12-03): keep the SparkFun PTC in the published power_cycler_channel**; the yellow PTC
   (`make_ptc`) is for new sketches only. PTC search closed; `sketches/ptc_trial` kept as a reference only.
   Checker gap (wire bend/end on another net's unused hole, or under a standing part) stays an open item.
+
+### 2026-12-03 (Claude app session, after the GitHub release)
+
+- **Clean schematic for the power cycler** (Steve: the Fritzing schematic "looked like it was drawn by a 12 year
+  old"; the schemdraw drawing in `usb-power-cycler\docs` read much better). What made it read badly: PORT1 ran
+  from J1 (bottom right) round the whole left edge to R4; VBUS_OUT climbed back up from the PTC; R2 looped over
+  the top to Q2's emitter so there was no VBUS rail; ground was three short wires at three heights; R5's ground
+  end hung below the ground line.
+- Done in the Claude app's Linux workspace, not on the PC: Fritzing isn't there, but this repo's own code is.
+  The `fritzing-parts` library at the same commit as Fritzing 1.0.8 (27535f2) was fetched sparsely, the server
+  imported without calling Fritzing, and `work/sch_preview.py` (Claude app scratch, not in the repo) redrew the
+  schematic from the written `.fz` (each symbol's SVG at its geometry + transform, plus the wires) as a check.
+  First proved against Fritzing's own export of `power_cycler_channel`: same wires, same symbols, same labels.
+  (The preview redraws Fritzing artwork outside Fritzing: internal check only, never published.)
+- New layout, by hand with `place_schematic` coordinates (sketch **`power_cycler_clean`**, a copy of the
+  published one; breadboard unchanged): VBUS_IN rail along the top from R2 through Q2's emitter to Q1's source
+  and down into USB1; control left to right (J1 PORT1 -> R4 -> Q3 -> R3 -> Q2 -> Q1); power path Q1 -> F1 ->
+  USB1 VBUS_OUT straight across; J1 mirrored on the left with PORT1 level with R4; R2 flat beside Q2 (Steve's
+  style); R5 and R1 hanging down to ground.
+  - Tries: v1 R2 looped (its VBUS end and Q2's emitter at different heights); v2 R5 flat on the ground line
+    forced J1's ground to run a second parallel line under it -> R5 vertical; ground still a staircase -> bus.
+- **fzgen: ground bus** (`schematic_ground_bus`, see "How it works" #14) and **hand-placed labels**
+  (`label_at` / `place_schematic(label_x, label_y)`). Both opt-in: every existing sketch builds byte-identical
+  .fz XML before and after (power_cycler_channel, flow_trial, ptc_trial, pc_offboard_trial, led_demo,
+  test_gate_driver, hdr_test). Labels moved by hand on the clean sketch: Q1, F1, R1, R5, Q3.
+- New test `schematic_ground_bus_and_labels`: no schematic warnings, the written file's schematic wiring equals
+  the nets, ground is one bus below every other wire, hand-placed labels land where asked. In the Linux
+  workspace 14 of the 16 in-process checks pass; the other two need Fritzing itself (rotation render, MCP over
+  stdio with the installed parts) and must be run on the PC.
+- `hdr_test`'s generated header (`fzgen_header_1x11_3d79ec35`) was missing from `tools\fzgen\generated`, so the
+  sketch couldn't rebuild from a fresh clone; restored from inside its own .fzz.
+- **To do on the PC:** open `sketches\power_cycler_clean\power_cycler_clean.fzz` in Fritzing (check "Routing
+  completed", junction dots, J1's text readable when mirrored), run `python run_tests.py --render`, and if Steve
+  likes it, make it the published schematic (README images) in place of `power_cycler_channel`'s.
 
 ## Open items
 

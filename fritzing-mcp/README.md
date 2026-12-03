@@ -18,7 +18,7 @@ Example (built entirely through these tools; images by Fritzing): `docs\images\`
 | `add_part(sketch, ref, fzp, pin, hole, value, rotate)` | Put a part's pin in a hole (e.g. `20J`), optionally rotated; other pins follow the part's shape |
 | `add_wire(sketch, from_, to, color)` | Jumper between holes (`22I`, rail `25Z`) or to a part pin (`R1.connector0`) |
 | `remove(sketch, item)` | Remove a part (`R4`) or wire (`Wire2`) |
-| `place_schematic(sketch, ref, pin, x, y, rotate, flip, reset)` | Place a schematic symbol by hand: pin on a 0.1 in grid point, rotated/mirrored |
+| `place_schematic(sketch, ref, pin, x, y, rotate, flip, reset, label_x, label_y)` | Place a schematic symbol by hand: pin on a 0.1 in grid point, rotated/mirrored; optionally pin its label's top-left corner to a grid point |
 | `show_sketch(sketch)` | Parts, wires, **nets** (which part pins connect through strips/wires) and warnings |
 | `list_sketches()` | Saved sketches |
 | `render(sketch, views, width, schematic_wires)` | Write the `.fzz` (schematic laid out as signal flow: inputs left, outputs right, pull-ups above, pull-downs below; then wired), run `Fritzing.exe -svg`, return PNGs (images) and paths |
@@ -52,6 +52,9 @@ off the board) show up immediately.
 - **Schematic wires:** `render` draws real schematic wires for every net between parts (Fritzing then shows
   "Routing completed"): straight, L-shaped or detouring around symbols, avoiding symbols and other nets' wires.
   `render(schematic_wires=false)` leaves Fritzing's dashed ratsnest lines instead.
+- **Ground bus:** `schematic_ground_bus: true` in the sketch YAML (or a y in 0.1 in grid units) draws ground as
+  one horizontal bus below the circuit with every ground pin dropping onto it, as hand-drawn schematics do.
+  Example: `sketches\power_cycler_clean`.
 - Warnings: pin off the holes, two part pins in one hole, a part shorted (pins on the same strip or net).
 - **Breadboard layout check** (every edit): WARNING when a part's body covers a hole something else needs (can't be built); TIDINESS notes for wires over part bodies, crossing wires, a wire passing over another net's hole, parts over rail holes or off the board, and slanted rail jumpers (with the in-line rail hole suggested; on Half_breadboard_v2 that's rail hole c+2 for column c).
 
