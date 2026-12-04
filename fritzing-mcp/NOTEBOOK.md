@@ -633,6 +633,17 @@ not allowed for publishing.
 - Deployment lives in KK4HFJ/agent-stack (this image + agent browser + headless KiCad behind one gate, on the
   tailnet only).
 
+### 2026-12-04: PC switched to the GitHub clone
+
+- Claude Code (PC) compared its `kicad-projects\fritzing-mcp` with GitHub `main` (4af38a9) before changing
+  anything. GitHub had all of the PC's 2026-12-03 code plus the overnight work; the PC-only items were older
+  wording and local material (trial sketches and scripts, cache, parts-incoming, snapshots).
+- Steve approved; the PC now uses `kicad-projects\fritzing-mcp-repo` (upstream GitHub). Local trial files are
+  kept out of git with `.git/info/exclude`. `.mcp.json` points at the clone's `server.py`. 23/23 tests pass on
+  Windows with `--render`; after `/mcp` the live server lists `led_usb`, so the PC runs the GitHub copy.
+- Backup: `snapshots\pre-github-sync-20261204.zip` (old folder + old tools\fzgen). Steve OK'd removing the old
+  `kicad-projects\fritzing-mcp` folder.
+
 ### 2026-12-04: PyPI package and MCP Registry entry (v0.1.1, not published yet)
 
 Steve: "Yes to all" to packaging for PyPI, a v0.1.1 with registry metadata, and announcement drafts for review.
