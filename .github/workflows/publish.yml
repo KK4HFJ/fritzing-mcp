@@ -1,5 +1,6 @@
 # Publish a release to PyPI and the MCP Registry. By hand only (Actions tab or n8n's "run Actions workflow"),
-# after the version tag's image build has passed and the GHCR package is public.
+# from main, after the version tag's image build has passed and the GHCR package is public. The version comes
+# from pyproject.toml on main; the v<version> tag must exist, and that tagged commit is what gets built.
 #
 # One-time setup on pypi.org: add a trusted publisher for project "fritzing-mcp", owner KK4HFJ,
 # repository fritzing-mcp, workflow publish.yml, environment "pypi". No API token is stored anywhere.
@@ -30,8 +31,8 @@ jobs:
           sj=$(python3 -c "import json;d=json.load(open('server.json'));print(d['version']);assert all(p.get('version',d['version'])==d['version'] and (p['registryType']!='oci' or p['identifier'].endswith(':'+d['version'])) for p in d['packages'])")
           echo "pyproject $py, server.json $sj"
           test "$py" = "$sj"
-          git fetch --tags --quiet
-          git tag --points-at HEAD | grep -qx "v$py" || { echo "HEAD is not tagged v$py"; exit 1; }
+          # the tag must exist; the jobs below build and publish exactly the tagged commit
+          git ls-remote --exit-code --tags origin "refs/tags/v$py" >/dev/null || { echo "no tag v$py"; exit 1; }
           echo "version=$py" >> "$GITHUB_OUTPUT"
 
   pypi:
@@ -42,6 +43,8 @@ jobs:
       id-token: write
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: v${{ needs.check.outputs.version }}
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
@@ -64,6 +67,8 @@ jobs:
       id-token: write
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: v${{ needs.check.outputs.version }}
       - name: Install mcp-publisher
         run: |
           curl -fsSL "https://github.com/modelcontextprotocol/registry/releases/latest/download/mcp-publisher_linux_amd64.tar.gz" | tar xz mcp-publisher
