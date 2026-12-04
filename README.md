@@ -7,7 +7,9 @@ picks parts and puts each pin in a breadboard hole, and **Fritzing draws the res
 routed schematic and the PCB view. Claude never draws anything itself. It writes a normal `.fzz` file that
 opens in Fritzing as if you had built it by hand.
 
-Status: **v0.1.1** (December 2026). Tested on Windows 11 with Fritzing 1.0.8, used live from
+Status: **v0.1.1** (December 2026). On [PyPI](https://pypi.org/project/fritzing-mcp/), the
+[MCP Registry](https://registry.modelcontextprotocol.io/) (`io.github.KK4HFJ/fritzing-mcp`) and
+[Glama](https://glama.ai/mcp/servers/KK4HFJ/fritzing-mcp). Tested on Windows 11 with Fritzing 1.0.8, used live from
 Claude Code, and on Linux (Ubuntu 24.04) with Fritzing 1.0.8 built from source by
 [`tools/build-fritzing-linux.sh`](tools/build-fritzing-linux.sh). Not yet tested on macOS.
 
