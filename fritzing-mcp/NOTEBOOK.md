@@ -633,6 +633,37 @@ not allowed for publishing.
 - Deployment lives in KK4HFJ/agent-stack (this image + agent browser + headless KiCad behind one gate, on the
   tailnet only).
 
+### 2026-12-04: PyPI package and MCP Registry entry (v0.1.1, not published yet)
+
+Steve: "Yes to all" to packaging for PyPI, a v0.1.1 with registry metadata, and announcement drafts for review.
+
+- **Packaging without moving files.** `pyproject.toml` maps `fritzing-mcp/` to the `fritzing_mcp` package and
+  `tools/fzgen/` to `fritzing_mcp.fzgen`, so the checkout layout, `python fritzing-mcp/server.py`, the Docker
+  image and every doc link stay as they were. `setup.py` only keeps `run_tests.py` and `test_*.py` out of the
+  wheel.
+- **Two ways to import.** `server.py` sets `INSTALLED = bool(__package__)`. Installed, it uses package imports
+  (`from .fzgen import ...`, `from .kicad_addon import tools`); in a checkout it still puts `tools/fzgen` on
+  `sys.path`. The fzgen generators try `from . import fzgen` first and fall back to `import fzgen`.
+- **Where an installed copy writes.** site-packages may be read-only, so sketches, generated parts and the parts
+  index go to a per-user folder: `~/.local/share/fritzing-mcp` (`XDG_DATA_HOME`), `%LOCALAPPDATA%\fritzing-mcp`,
+  `~/Library/Application Support/fritzing-mcp`, or `FRITZING_MCP_DATA`. A checkout keeps writing beside
+  `server.py`. Found and fixed on the way: the cache folder was made with `mkdir(exist_ok=True)`, which fails when
+  the parent doesn't exist yet; now `parents=True`.
+- **Command:** `fritzing-mcp` (and `python -m fritzing_mcp`) call the new `main()`.
+- **Tested:** wheel installed into a clean venv and driven over stdio from outside the repo with a fresh `HOME`:
+  16 tools with `FRITZING_MCP_KICAD=1`, `part_number`, `search_parts` (index built in the data folder),
+  `make_header` (part written to the data folder), `render` with real Fritzing. `twine check` passes. Repo
+  suite still 23/23 with `--render`.
+- **Docker image** now defaults to stdio (`docker run -i --rm -v fz:/data ghcr.io/kk4hfj/fritzing-mcp`) and
+  carries the `io.modelcontextprotocol.server.name` label the registry checks; `docker-compose.yml` and
+  agent-stack's compose set `FRITZING_MCP_TRANSPORT=http`.
+- **`server.json`** lists both the PyPI package and the GHCR image. The registry limits `description` to 100
+  characters.
+- **`publish.yml`** runs by hand only: checks pyproject, server.json and the `v` tag agree, builds and
+  installs the wheel, publishes to PyPI by trusted publishing (environment `pypi`, no token stored), then
+  publishes `server.json` with `mcp-publisher login github-oidc`.
+- **Waiting on Steve:** add the trusted publisher on pypi.org, make the GHCR package public, approve the tag.
+
 ## Open items
 
 - Layout check: flag a wire bend or end resting on an unused hole of another net, or under a standing part's drawing.
@@ -658,6 +689,8 @@ J_CTRL module (no DevKitC part needed); repeated pin names.
       TO-92 MOSFETs in the right leg order, Steve's W5500 Lite module (he built the KiCad one by hand).
 - [x] Signal-flow automatic schematic layout (Steve approved the flow_trial result, 2026-12-03).
 - [ ] Router: let a wire tee into an already-drawn wire of the same net (fewer detours).
+- [ ] PyPI + MCP Registry: v0.1.1 ready on branch `release-0.1.1`; publish after Steve sets up the trusted
+      publisher and approves.
 - [ ] Public write-up + GitHub README images from `power_cycler_channel` (Fritzing exports only, "created with
       Fritzing" credit; never bbviz renders).
 - [x] KiCad import (`import_kicad`) and the KiCad check.

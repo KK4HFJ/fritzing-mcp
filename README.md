@@ -1,11 +1,13 @@
 # fritzing-mcp
 
+<!-- mcp-name: io.github.KK4HFJ/fritzing-mcp -->
+
 An MCP server that lets Claude (or any MCP client) build **Fritzing** breadboard sketches step by step. Claude
 picks parts and puts each pin in a breadboard hole, and **Fritzing draws the result**: the breadboard, a
 routed schematic and the PCB view. Claude never draws anything itself. It writes a normal `.fzz` file that
 opens in Fritzing as if you had built it by hand.
 
-Status: **v0.1.0** (December 2026). Tested on Windows 11 with Fritzing 1.0.8, used live from
+Status: **v0.1.1** (December 2026). Tested on Windows 11 with Fritzing 1.0.8, used live from
 Claude Code, and on Linux (Ubuntu 24.04) with Fritzing 1.0.8 built from source by
 [`tools/build-fritzing-linux.sh`](tools/build-fritzing-linux.sh). Not yet tested on macOS.
 
@@ -60,16 +62,27 @@ How it works and everything we learned about the `.fzz` format (written to be ex
 | `tools/fzgen/` | YAML → `.fzz` writer the server uses, plus the DIP/header/PTC part generators |
 | `tools/svg2png.py`, `tools/screenshot.py` | SVG → PNG (resvg); capture a single window (Windows) to check the Fritzing GUI |
 
-The server finds fzgen as `../tools/fzgen`, so keep the two folders side by side.
+The server finds fzgen as `../tools/fzgen`, so keep the two folders side by side. `pyproject.toml` packages
+the same two folders as `fritzing_mcp` and `fritzing_mcp.fzgen` for PyPI.
 
 ## Requirements
 
 - **Fritzing 1.0.8**, installed by you (fritzing.org). This project does not include or redistribute Fritzing.
-- Python 3.12+ and the packages in `requirements.txt`:
+- Python 3.12+. Either install the package from PyPI, which gives you a `fritzing-mcp` command:
+
+```
+python -m pip install fritzing-mcp
+```
+
+  or run it from a checkout of this repo after installing `requirements.txt`:
 
 ```
 python -m pip install -r requirements.txt
 ```
+
+  A checkout keeps sketches and its parts cache beside `server.py`. The installed package keeps them in a
+  per-user folder (`~/.local/share/fritzing-mcp`, `%LOCALAPPDATA%\fritzing-mcp` on Windows,
+  `~/Library/Application Support/fritzing-mcp` on macOS), or in `FRITZING_MCP_DATA` if you set it.
 
 Defaults assume Windows (`C:\Program Files\Fritzing\Fritzing.exe`). Override with environment variables:
 `FRITZING_EXE`, `FRITZING_PARTS` (the `fritzing-parts` folder), `FRITZING_SKETCHES` (where sketches are kept).
@@ -83,6 +96,9 @@ From the folder you want to use it in:
 claude mcp add fritzing -s project -- python /path/to/fritzing-mcp/fritzing-mcp/server.py
 ```
 
+With the PyPI package, use the command instead: `claude mcp add fritzing -s project -- fritzing-mcp`
+(add `-e FRITZING_EXE=... -e FRITZING_PARTS=...` if Fritzing isn't in the Windows default place).
+
 That writes a project-scoped `.mcp.json`. Claude Code asks you to approve the server on the next start, and
 the tools appear as `mcp__fritzing__*`. Then ask Claude for a circuit, e.g. *"build an LED with a 330 Ω
 resistor on a half breadboard and render it"*.
@@ -95,9 +111,15 @@ For a server next to n8n or another automation tool, the server also speaks **st
 (`FRITZING_MCP_PORT`, default 8765), and only accepts Host headers it knows (`FRITZING_MCP_ALLOWED_HOSTS` adds
 names). The endpoint is `/mcp`.
 
-The `Dockerfile` builds an image with Fritzing 1.0.8 compiled from source and the server in HTTP mode (non-root
-user, sketches in the `/data` volume). CI publishes it as `ghcr.io/kk4hfj/fritzing-mcp` after running the test
-suite inside it. `docker-compose.yml` runs it with the port published on **127.0.0.1 only**:
+The `Dockerfile` builds an image with Fritzing 1.0.8 compiled from source (non-root user, sketches in the
+`/data` volume). CI publishes it as `ghcr.io/kk4hfj/fritzing-mcp` after running the test suite inside it. The
+image speaks stdio by default, so any MCP client can run it with no Fritzing install of its own:
+
+```
+docker run -i --rm -v fz:/data ghcr.io/kk4hfj/fritzing-mcp
+```
+
+`docker-compose.yml` runs it in HTTP mode with the port published on **127.0.0.1 only**:
 
 ```
 FRITZING_MCP_TOKEN=$(openssl rand -hex 24) docker compose up -d
@@ -125,7 +147,7 @@ Without the switch nothing KiCad-related is loaded.
 ```
 cd fritzing-mcp
 python run_tests.py            # needs Fritzing's parts folder (FRITZING_PARTS)
-python run_tests.py --render   # all 22: also runs Fritzing to export sketches and reads the written file back
+python run_tests.py --render   # all 23: also runs Fritzing to export sketches and reads the written file back
 python test_client.py          # drives the server over stdio, like an MCP client
 ```
 

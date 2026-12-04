@@ -15,7 +15,10 @@ import hashlib
 import html
 import time
 
-import fzgen
+try:
+    from . import fzgen          # installed: fritzing_mcp.fzgen
+except ImportError:
+    import fzgen                 # repo checkout: tools/fzgen on sys.path
 
 P = 100            # SVG units are thousandths of an inch: 0.1 in pin pitch
 ROW = 300          # 0.3 in between the two rows of pins

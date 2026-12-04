@@ -1,6 +1,7 @@
-# Fritzing MCP server with a headless Fritzing 1.0.8 built from source, for a server install (e.g. next to n8n).
-# The MCP speaks streamable HTTP on port 8765 and needs FRITZING_MCP_TOKEN; publish the port on 127.0.0.1 or a
-# private Docker network only (see docker-compose.yml). Images it renders: credit "Created with Fritzing".
+# Fritzing MCP server with a headless Fritzing 1.0.8 built from source.
+# Default: stdio, so an MCP client can run it directly:  docker run -i --rm -v fz:/data ghcr.io/kk4hfj/fritzing-mcp
+# Server install (e.g. next to n8n): FRITZING_MCP_TRANSPORT=http plus FRITZING_MCP_TOKEN; publish port 8765 on
+# 127.0.0.1 or a private Docker network only (see docker-compose.yml). Images it renders: credit "Created with Fritzing".
 #
 #   docker build -t fritzing-mcp .          (about 30 minutes: Fritzing is compiled in the first stage)
 
@@ -23,6 +24,8 @@ RUN mkdir -p /opt/fritzing \
 
 # ---- stage 2: run time
 FROM ubuntu:24.04
+# MCP Registry ownership label (must match "name" in server.json)
+LABEL io.modelcontextprotocol.server.name="io.github.KK4HFJ/fritzing-mcp"
 RUN apt-get update && apt-get install -y --no-install-recommends \
         python3 python3-venv fonts-dejavu-core ca-certificates \
     && rm -rf /var/lib/apt/lists/*
@@ -44,7 +47,7 @@ USER fz
 ENV FRITZING_EXE=/opt/fritzing/fritzing-headless \
     FRITZING_PARTS=/opt/fritzing/fritzing-parts \
     FRITZING_SKETCHES=/data/sketches \
-    FRITZING_MCP_TRANSPORT=http \
+    FRITZING_MCP_TRANSPORT=stdio \
     FRITZING_MCP_HOST=0.0.0.0 \
     FRITZING_MCP_PORT=8765
 VOLUME /data

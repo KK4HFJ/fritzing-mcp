@@ -1,0 +1,47 @@
+{
+  "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
+  "name": "io.github.KK4HFJ/fritzing-mcp",
+  "title": "Fritzing MCP",
+  "description": "Build Fritzing breadboard sketches step by step; Fritzing draws the breadboard, schematic and PCB.",
+  "repository": {
+    "url": "https://github.com/KK4HFJ/fritzing-mcp",
+    "source": "github"
+  },
+  "version": "0.1.1",
+  "packages": [
+    {
+      "registryType": "pypi",
+      "identifier": "fritzing-mcp",
+      "version": "0.1.1",
+      "transport": {
+        "type": "stdio"
+      },
+      "environmentVariables": [
+        {
+          "name": "FRITZING_EXE",
+          "description": "Path to the Fritzing 1.0.8 executable (default C:\\Program Files\\Fritzing\\Fritzing.exe)",
+          "isRequired": false,
+          "format": "filepath"
+        },
+        {
+          "name": "FRITZING_PARTS",
+          "description": "Path to Fritzing's fritzing-parts folder (default: next to the executable)",
+          "isRequired": false,
+          "format": "filepath"
+        },
+        {
+          "name": "FRITZING_MCP_KICAD",
+          "description": "Set to 1 to turn on the optional KiCad add-on (import_kicad)",
+          "isRequired": false
+        }
+      ]
+    },
+    {
+      "registryType": "oci",
+      "identifier": "ghcr.io/kk4hfj/fritzing-mcp:0.1.1",
+      "transport": {
+        "type": "stdio"
+      }
+    }
+  ]
+}

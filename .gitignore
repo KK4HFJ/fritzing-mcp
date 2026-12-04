@@ -9,3 +9,8 @@ fritzing-mcp/sketches/**/*.png
 fritzing-mcp/sketches/**/*.svg
 # generated parts: only the ones committed sketches use are tracked (git add -f to add one)
 tools/fzgen/generated/
+
+# packaging
+build/
+dist/
+*.egg-info/

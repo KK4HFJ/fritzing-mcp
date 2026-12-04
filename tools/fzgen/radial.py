@@ -9,7 +9,10 @@ import hashlib
 import html
 import time
 
-import fzgen
+try:
+    from . import fzgen          # installed: fritzing_mcp.fzgen
+except ImportError:
+    import fzgen                 # repo checkout: tools/fzgen on sys.path
 
 P = 100   # thousandths of an inch
 

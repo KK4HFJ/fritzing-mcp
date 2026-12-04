@@ -1,0 +1,73 @@
+# Publish a release to PyPI and the MCP Registry. By hand only (Actions tab or n8n's "run Actions workflow"),
+# after the version tag's image build has passed and the GHCR package is public.
+#
+# One-time setup on pypi.org: add a trusted publisher for project "fritzing-mcp", owner KK4HFJ,
+# repository fritzing-mcp, workflow publish.yml, environment "pypi". No API token is stored anywhere.
+name: publish
+
+on:
+  workflow_dispatch:
+    inputs:
+      registry:
+        description: Also publish server.json to the MCP Registry
+        type: boolean
+        default: true
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-24.04
+    outputs:
+      version: ${{ steps.v.outputs.version }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Versions agree (pyproject, server.json, git tag)
+        id: v
+        run: |
+          py=$(python3 -c "import tomllib;print(tomllib.load(open('pyproject.toml','rb'))['project']['version'])")
+          sj=$(python3 -c "import json;d=json.load(open('server.json'));print(d['version']);assert all(p.get('version',d['version'])==d['version'] and (p['registryType']!='oci' or p['identifier'].endswith(':'+d['version'])) for p in d['packages'])")
+          echo "pyproject $py, server.json $sj"
+          test "$py" = "$sj"
+          git fetch --tags --quiet
+          git tag --points-at HEAD | grep -qx "v$py" || { echo "HEAD is not tagged v$py"; exit 1; }
+          echo "version=$py" >> "$GITHUB_OUTPUT"
+
+  pypi:
+    needs: check
+    runs-on: ubuntu-24.04
+    environment: pypi
+    permissions:
+      id-token: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Build
+        run: |
+          python -m pip install build
+          python -m build
+      - name: Install the wheel and load the server (no Fritzing needed for this)
+        run: |
+          python -m venv /tmp/v
+          /tmp/v/bin/pip install dist/*.whl
+          cd /tmp && FRITZING_PARTS=/nonexistent /tmp/v/bin/python -I -c "import fritzing_mcp.server"
+      - uses: pypa/gh-action-pypi-publish@release/v1
+
+  registry:
+    needs: [check, pypi]
+    if: inputs.registry
+    runs-on: ubuntu-24.04
+    permissions:
+      id-token: write
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install mcp-publisher
+        run: |
+          curl -fsSL "https://github.com/modelcontextprotocol/registry/releases/latest/download/mcp-publisher_linux_amd64.tar.gz" | tar xz mcp-publisher
+      - name: Publish server.json
+        run: |
+          ./mcp-publisher login github-oidc
+          ./mcp-publisher publish

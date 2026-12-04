@@ -7,6 +7,7 @@ services:
     image: ghcr.io/kk4hfj/fritzing-mcp:latest
     restart: unless-stopped
     environment:
+      FRITZING_MCP_TRANSPORT: http
       FRITZING_MCP_TOKEN: ${FRITZING_MCP_TOKEN:?set FRITZING_MCP_TOKEN}
       FRITZING_MCP_KICAD: ${FRITZING_MCP_KICAD:-0}
       # Host headers the server accepts besides 127.0.0.1/localhost (e.g. the service name for other containers)

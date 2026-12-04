@@ -1,0 +1,43 @@
+# Packages the repo as it stands: fritzing-mcp/ becomes the fritzing_mcp package and tools/fzgen becomes
+# fritzing_mcp.fzgen, so a checkout still runs `python fritzing-mcp/server.py` unchanged.
+[build-system]
+requires = ["setuptools>=77"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "fritzing-mcp"
+version = "0.1.1"
+description = "MCP server that builds Fritzing breadboard sketches step by step; Fritzing itself draws breadboard, schematic and PCB views."
+readme = "PYPI.md"
+requires-python = ">=3.12"
+license = "GPL-3.0-only"
+license-files = ["LICENSE"]
+authors = [{ name = "Steve Spence (KK4HFJ)" }]
+keywords = ["mcp", "fritzing", "breadboard", "electronics", "schematic", "kicad", "claude"]
+classifiers = [
+    "Development Status :: 4 - Beta",
+    "Intended Audience :: Education",
+    "Intended Audience :: Science/Research",
+    "Programming Language :: Python :: 3",
+    "Topic :: Scientific/Engineering :: Electronic Design Automation (EDA)",
+]
+dependencies = ["mcp>=2", "lxml", "svgelements", "pyyaml", "resvg-py"]
+
+[project.urls]
+Homepage = "https://github.com/KK4HFJ/fritzing-mcp"
+Issues = "https://github.com/KK4HFJ/fritzing-mcp/issues"
+
+[project.scripts]
+fritzing-mcp = "fritzing_mcp.server:main"
+
+[tool.setuptools]
+packages = ["fritzing_mcp", "fritzing_mcp.fzgen", "fritzing_mcp.kicad_addon"]
+include-package-data = false
+
+[tool.setuptools.package-dir]
+fritzing_mcp = "fritzing-mcp"
+"fritzing_mcp.fzgen" = "tools/fzgen"
+"fritzing_mcp.kicad_addon" = "fritzing-mcp/kicad_addon"
+
+[tool.setuptools.package-data]
+fritzing_mcp = ["part_numbers.yaml"]

@@ -27,16 +27,34 @@ from mcp.server.mcpserver import Image, MCPServer
 
 HERE = Path(__file__).resolve().parent
 TOOLS = HERE.parent / 'tools'
+INSTALLED = bool(__package__)   # pip-installed (fritzing_mcp package) vs. run from a repo checkout
+
+
+def _user_data_dir():
+    if os.environ.get('FRITZING_MCP_DATA'):
+        return Path(os.environ['FRITZING_MCP_DATA'])
+    if sys.platform == 'win32':
+        return Path(os.environ.get('LOCALAPPDATA', Path.home() / 'AppData' / 'Local')) / 'fritzing-mcp'
+    if sys.platform == 'darwin':
+        return Path.home() / 'Library' / 'Application Support' / 'fritzing-mcp'
+    return Path(os.environ.get('XDG_DATA_HOME', Path.home() / '.local' / 'share')) / 'fritzing-mcp'
+
+
+# a checkout keeps its cache and sketches beside server.py; an installed copy writes to a per-user data folder
+DATA = _user_data_dir() if INSTALLED else HERE
 FRITZING_EXE = Path(os.environ.get('FRITZING_EXE', r'C:\Program Files\Fritzing\Fritzing.exe'))
 PARTS = Path(os.environ.get('FRITZING_PARTS', FRITZING_EXE.parent / 'fritzing-parts'))
-SKETCHES = Path(os.environ.get('FRITZING_SKETCHES', HERE / 'sketches'))
+SKETCHES = Path(os.environ.get('FRITZING_SKETCHES', DATA / 'sketches'))
 os.environ['FRITZING_PARTS'] = str(PARTS)
-
-sys.path.insert(0, str(TOOLS / 'fzgen'))
-import fzgen  # noqa: E402
-import headers  # noqa: E402
-import dips  # noqa: E402
-import radial  # noqa: E402
+if INSTALLED:
+    os.environ.setdefault('FZGEN_GENERATED', str(DATA / 'generated'))
+    from .fzgen import fzgen, headers, dips, radial  # noqa: E402
+else:
+    sys.path.insert(0, str(TOOLS / 'fzgen'))
+    import fzgen  # noqa: E402
+    import headers  # noqa: E402
+    import dips  # noqa: E402
+    import radial  # noqa: E402
 
 fzgen.PARTS = PARTS
 _RealPart = fzgen.Part
@@ -65,7 +83,7 @@ mcp = MCPServer('fritzing', instructions=(
 # ---------------------------------------------------------------- parts index
 
 def _index_path():
-    return HERE / 'cache' / 'parts_index.json'
+    return DATA / 'cache' / 'parts_index.json'
 
 
 def _build_index():
@@ -95,7 +113,7 @@ def _build_index():
             'pins': len(conns),
             'pin_names': [n for _, n in conns[:12]],
         })
-    p.parent.mkdir(exist_ok=True)
+    p.parent.mkdir(parents=True, exist_ok=True)
     p.write_text(json.dumps({'stamp': stamp, 'parts_dir': str(PARTS), 'parts': parts}), encoding='utf-8')
     return parts
 
@@ -1167,7 +1185,10 @@ KICAD_ENABLED = os.environ.get('FRITZING_MCP_KICAD', '') in ('1', 'true', 'yes')
 def _kicad():
     """The KiCad add-on, loaded on first use (only sketches imported from KiCad or the import_kicad tool need it)."""
     try:
-        from kicad_addon import tools
+        if INSTALLED:
+            from .kicad_addon import tools
+        else:
+            from kicad_addon import tools
     except ImportError as e:
         raise ValueError(f'this sketch came from KiCad but the kicad_addon folder is missing ({e})')
     tools.bind(sys.modules[__name__])
@@ -1233,7 +1254,6 @@ def render(sketch: str, views: list[str] | None = None, width: int = 1400, schem
         r = subprocess.run([str(FRITZING_EXE), '-svg', str(d)], capture_output=True, text=True, timeout=180)
     except subprocess.TimeoutExpired:
         return [f'Fritzing timed out exporting {fzz}.']
-    sys.path.insert(0, str(TOOLS))
     import resvg_py
     out = [f'Wrote {fzz}. Fritzing exit code {r.returncode}.'
            + (f' Warnings: {"; ".join(report["warnings"])}' if report['warnings'] else '')]
@@ -1283,8 +1303,13 @@ def _run_http():
     uvicorn.run(guarded, host=host, port=port, log_level='warning', proxy_headers=False)
 
 
-if __name__ == '__main__':
+def main():
+    """Entry point (the `fritzing-mcp` command when pip-installed; `python server.py` in a checkout)."""
     if os.environ.get('FRITZING_MCP_TRANSPORT', 'stdio') == 'http':
         _run_http()
     else:
         mcp.run()
+
+
+if __name__ == '__main__':
+    main()

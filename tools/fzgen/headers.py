@@ -11,7 +11,10 @@ import hashlib
 import html
 import time
 
-import fzgen
+try:
+    from . import fzgen          # installed: fritzing_mcp.fzgen
+except ImportError:
+    import fzgen                 # repo checkout: tools/fzgen on sys.path
 
 PITCH = 100          # SVG units are thousandths of an inch: 0.1 in pitch
 
