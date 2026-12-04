@@ -673,7 +673,14 @@ Steve: "Yes to all" to packaging for PyPI, a v0.1.1 with registry metadata, and 
 - **`publish.yml`** runs by hand only: checks pyproject, server.json and the `v` tag agree, builds and
   installs the wheel, publishes to PyPI by trusted publishing (environment `pypi`, no token stored), then
   publishes `server.json` with `mcp-publisher login github-oidc`.
-- **Waiting on Steve:** add the trusted publisher on pypi.org, make the GHCR package public, approve the tag.
+- **Published 2026-12-04** (Steve: "publish 0.1.1"): main fast-forwarded, tag `v0.1.1` (n8n), image build and
+  in-image tests passed, then `publish.yml`: PyPI `fritzing-mcp 0.1.1` (wheel + sdist) and MCP Registry
+  `io.github.KK4HFJ/fritzing-mcp` 0.1.1 (PyPI + GHCR packages). `pip install fritzing-mcp` checked from real PyPI.
+  Two snags: (1) the first `publish.yml` failed its own check: `git fetch --tags` errors when the run starts on
+  the tag, because the tag is already checked out. Fixed: run from main; the check only confirms the tag exists, and
+  the PyPI and registry jobs check out the tag. (2) PyPI refused the token until the pending trusted publisher was
+  added on pypi.org (done in Steve's browser at his request). The n8n tag flow now records the tagger as the
+  KK4HFJ no-reply address; v0.1.0 and v0.1.1 keep the old one (Steve: fine).
 
 ## Open items
 
@@ -700,8 +707,7 @@ J_CTRL module (no DevKitC part needed); repeated pin names.
       TO-92 MOSFETs in the right leg order, Steve's W5500 Lite module (he built the KiCad one by hand).
 - [x] Signal-flow automatic schematic layout (Steve approved the flow_trial result, 2026-12-03).
 - [ ] Router: let a wire tee into an already-drawn wire of the same net (fewer detours).
-- [ ] PyPI + MCP Registry: v0.1.1 ready on branch `release-0.1.1`; publish after Steve sets up the trusted
-      publisher and approves.
+- [x] PyPI + MCP Registry: v0.1.1 published 2026-12-04.
 - [ ] Public write-up + GitHub README images from `power_cycler_channel` (Fritzing exports only, "created with
       Fritzing" credit; never bbviz renders).
 - [x] KiCad import (`import_kicad`) and the KiCad check.
