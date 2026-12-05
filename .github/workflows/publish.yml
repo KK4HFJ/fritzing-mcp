@@ -1,18 +1,18 @@
-# Publish a release to PyPI and the MCP Registry. By hand only (Actions tab or n8n's "run Actions workflow"),
-# from main, after the version tag's image build has passed and the GHCR package is public. The version comes
-# from pyproject.toml on main; the v<version> tag must exist, and that tagged commit is what gets built.
+# Publish a release in one run: the image to GHCR, the package to PyPI, then server.json to the MCP Registry.
+# Runs when a GitHub release is published (the n8n "Release a KK4HFJ package" form does that), building the
+# release's tag. "Run workflow" by hand re-runs it for the version on main, whose v<version> tag must exist;
+# every step is safe to repeat (the image is re-pushed, PyPI skips existing files, the registry step skips a
+# registered version).
 #
-# One-time setup on pypi.org: add a trusted publisher for project "fritzing-mcp", owner KK4HFJ,
-# repository fritzing-mcp, workflow publish.yml, environment "pypi". No API token is stored anywhere.
+# One-time setup on pypi.org: a trusted publisher for project "fritzing-mcp", owner KK4HFJ, repository
+# fritzing-mcp, workflow publish.yml, environment "pypi". No API token is stored anywhere. An image pushed
+# from a public repo is public already; the MCP Registry reads its ownership label.
 name: publish
 
 on:
+  release:
+    types: [published]
   workflow_dispatch:
-    inputs:
-      registry:
-        description: Also publish server.json to the MCP Registry
-        type: boolean
-        default: true
 
 permissions:
   contents: read
@@ -24,16 +24,32 @@ jobs:
       version: ${{ steps.v.outputs.version }}
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.release.tag_name || github.ref }}
       - name: Versions agree (pyproject, server.json, git tag)
         id: v
+        env:
+          RELEASE_TAG: ${{ github.event.release.tag_name }}
         run: |
           py=$(python3 -c "import tomllib;print(tomllib.load(open('pyproject.toml','rb'))['project']['version'])")
           sj=$(python3 -c "import json;d=json.load(open('server.json'));print(d['version']);assert all(p.get('version',d['version'])==d['version'] and (p['registryType']!='oci' or p['identifier'].endswith(':'+d['version'])) for p in d['packages'])")
           echo "pyproject $py, server.json $sj"
           test "$py" = "$sj"
+          if [ -n "$RELEASE_TAG" ]; then
+            test "$RELEASE_TAG" = "v$py" || { echo "release tag $RELEASE_TAG is not v$py"; exit 1; }
+          fi
           # the tag must exist; the jobs below build and publish exactly the tagged commit
           git ls-remote --exit-code --tags origin "refs/tags/v$py" >/dev/null || { echo "no tag v$py"; exit 1; }
           echo "version=$py" >> "$GITHUB_OUTPUT"
+
+  image:
+    needs: check
+    permissions:
+      contents: read
+      packages: write
+    uses: ./.github/workflows/image.yml
+    with:
+      version: ${{ needs.check.outputs.version }}
 
   pypi:
     needs: check
@@ -58,21 +74,49 @@ jobs:
           /tmp/v/bin/pip install dist/*.whl
           cd /tmp && FRITZING_PARTS=/nonexistent /tmp/v/bin/python -I -c "import fritzing_mcp.server"
       - uses: pypa/gh-action-pypi-publish@release/v1
+        with:
+          # a re-run by hand must not fail on files PyPI already has
+          skip-existing: true
 
   registry:
-    needs: [check, pypi]
-    if: inputs.registry
+    needs: [check, image, pypi]
     runs-on: ubuntu-24.04
     permissions:
       id-token: write
+    env:
+      MCP_PUBLISHER_VERSION: v1.8.21
     steps:
       - uses: actions/checkout@v4
         with:
           ref: v${{ needs.check.outputs.version }}
-      - name: Install mcp-publisher
+      - uses: sigstore/cosign-installer@v3
+      - name: Download and verify mcp-publisher
         run: |
-          curl -fsSL "https://github.com/modelcontextprotocol/registry/releases/latest/download/mcp-publisher_linux_amd64.tar.gz" | tar xz mcp-publisher
-      - name: Publish server.json
+          set -euo pipefail
+          archive="mcp-publisher_linux_amd64.tar.gz"
+          base_url="https://github.com/modelcontextprotocol/registry/releases/download/${MCP_PUBLISHER_VERSION}"
+          curl -fsSL -o "$archive" "$base_url/$archive"
+          curl -fsSL -o "$archive.sigstore.json" "$base_url/$archive.sigstore.json"
+          cosign verify-blob --bundle "$archive.sigstore.json" \
+            --certificate-identity "https://github.com/modelcontextprotocol/registry/.github/workflows/release.yml@refs/tags/${MCP_PUBLISHER_VERSION}" \
+            --certificate-oidc-issuer "https://token.actions.githubusercontent.com" "$archive"
+          tar xzf "$archive" mcp-publisher
+      - name: Wait until PyPI serves the version
+        # the registry checks the PyPI package exists, and PyPI's JSON API can lag the upload by a minute or two
         run: |
+          v=${{ needs.check.outputs.version }}
+          for _ in $(seq 1 30); do
+            curl -fsS -o /dev/null "https://pypi.org/pypi/fritzing-mcp/$v/json" && { echo "PyPI serves $v"; exit 0; }
+            sleep 10
+          done
+          echo "PyPI still doesn't serve $v after 5 minutes"; exit 1
+      - name: Publish server.json (skipped if this version is registered already)
+        run: |
+          v=${{ needs.check.outputs.version }}
+          name=$(python3 -c "import json;print(json.load(open('server.json'))['name'])")
+          if curl -fsS "https://registry.modelcontextprotocol.io/v0/servers?search=$name&version=$v" |
+              python3 -c "import json,sys;d=json.load(sys.stdin);sys.exit(0 if any(s.get('server',s)['name']=='$name' and s.get('server',s)['version']=='$v' for s in d['servers']) else 1)"; then
+            echo "$name $v is already in the MCP Registry"; exit 0
+          fi
           ./mcp-publisher login github-oidc
           ./mcp-publisher publish
